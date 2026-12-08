@@ -10,7 +10,7 @@ create extension if not exists pgcrypto;
 
 create table if not exists settings (
   id          int primary key default 1 check (id = 1),
-  shop_name   text not null default 'Ma boulangerie',
+  shop_name   text not null default 'Au Four et au Jardin',
   cutoff      time not null default '14:00',          -- heure limite, la veille du retrait
   closed_days int[] not null default '{}',             -- 0 = dimanche … 6 = samedi
   tz          text not null default 'Europe/Brussels',

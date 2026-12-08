@@ -4,8 +4,8 @@
 --  À lancer APRÈS schema.sql, une seule fois.
 -- =====================================================================
 
-update settings set shop_name = 'Ma boulangerie', cutoff = '14:00', closed_days = '{1}',
-  pickup_info = 'Retrait au magasin à partir de 6h30' where id = 1;
+update settings set shop_name = 'Au Four et au Jardin', cutoff = '14:00', closed_days = '{}',
+  pickup_info = 'Retrait au magasin — Saint-Léonard, Liège' where id = 1;
 
 with ing(name, unit) as (values
   ('Farine blanche T65','g'),('Farine grise T80','g'),('Eau','ml'),('Sel','g'),('Levure','g'),

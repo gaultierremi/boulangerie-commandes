@@ -1,4 +1,4 @@
-# Boulangerie — commandes en ligne
+# Au Four et au Jardin — commandes en ligne
 
 Site de commandes pour les clients professionnels (puis particuliers) d'une boulangerie.
 
@@ -21,8 +21,8 @@ La sécurité est dans la base (`supabase/schema.sql`) :
 ## Mise en route (une seule fois)
 
 1. **Supabase** → créer un projet (région Frankfurt ou Paris).
-2. **SQL Editor** → New query → coller `supabase/schema.sql` → Run.
-   Facultatif : faire de même avec `supabase/seed.sql` (données d'exemple).
+2. **SQL Editor** → New query → coller `supabase/installation.sql` (schéma + exemples) → Run.
+   Ou séparément : `supabase/schema.sql` puis, facultatif, `supabase/seed.sql`.
 3. **Authentication → Users → Add user** : e-mail + mot de passe de la boulangère, cocher *Auto Confirm User*.
 4. **Authentication → Sign In / Providers** : désactiver *Allow new users to sign up*.
 5. **Project Settings → API** : copier l'URL et la clé `anon public` dans `assets/config.js`.
