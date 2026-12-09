@@ -7,7 +7,7 @@
 <meta name="robots" content="noindex">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/style.css?v=2">
+<link rel="stylesheet" href="assets/style.css?v=3">
 <style>
 .seg{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 14px}.seg button{min-height:40px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:var(--bg);cursor:pointer;font-weight:600}
 .seg button[aria-pressed=true]{background:var(--crust);color:light-dark(#fff,#17120e);border-color:var(--crust)}
@@ -18,7 +18,7 @@ details.more summary{cursor:pointer;font-weight:600;padding:8px 0}
 <div id="app"><p class="band">Chargement…</p></div>
 <script src="assets/vendor/supabase.js"></script>
 <script src="assets/config.js"></script>
-<script src="assets/common.js?v=2"></script>
+<script src="assets/common.js?v=3"></script>
 <script>
 {
 const { sb, h, longDate, shortDate, dlText, eur, left, errText, toast, store } = B;
@@ -118,7 +118,9 @@ function render() {
     <div class="step"><button data-a="dec" data-p="${h(p.id)}" data-s="${step}" ${lock ? 'disabled' : ''} aria-label="Moins">−</button>
     <input type="number" inputmode="decimal" min="0" step="${step}" data-q="${h(p.id)}" value="${+draft.items[p.id] || 0}" ${lock ? 'disabled' : ''} aria-label="Quantité ${h(p.name)}">
     <button data-a="inc" data-p="${h(p.id)}" data-s="${step}" ${lock ? 'disabled' : ''} aria-label="Plus">+</button></div></div>`; };
-  const group = list => { const cats = [...new Set(list.map(p => p.category))]; return cats.map(c => `<h3>${h(c)}</h3>${list.filter(p => p.category === c).map(row).join('')}`).join(''); };
+  const ORDER = ['Pains', 'Miches', 'Pains spéciaux', 'Viennoiseries', 'Pâtisseries', 'Biscuits', 'Farines'];
+  const rank = c => { const i = ORDER.indexOf(c); return i < 0 ? 99 : i; };
+  const group = list => { const cats = [...new Set(list.map(p => p.category))].sort((a, b) => rank(a) - rank(b) || a.localeCompare(b)); return cats.map(c => `<h3>${h(c)}</h3>${list.filter(p => p.category === c).map(row).join('')}`).join(''); };
   const days = S.days || [];
   app.innerHTML = `<header class="top"><div class="wrap"><h1>${h(S.shop.name)}</h1><span class="who">${h(S.client.name)}</span>
    <button class="btn ghost sm" data-a="logout">Se déconnecter</button></div></header>
