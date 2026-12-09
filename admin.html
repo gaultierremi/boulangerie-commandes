@@ -47,7 +47,7 @@ let R = null;   // référentiel
 let tab = 'prod', pday = null, editP = null, asClient = null, draft = null, openPrices = null;
 let day = null, orders = [], future = [];
 const P = id => R.products.find(p => p.id === id), ING = id => R.ingredients.find(i => i.id === id), C = id => R.clients.find(c => c.id === id), POLE = id => R.poles.find(p => p.id === id);
-const siteUrl = () => location.href.replace(/admin\.html.*$/, '').replace(/[?#].*$/, '');
+const siteUrl = () => location.href.replace(/admin\.html.*$/, '').replace(/[?#].*$/, '') + 'commande.html';
 async function q(promise) { const { data, error } = await promise; if (error) { toast(errText(error)); throw error; } return data; }
 const unitLbl = p => p?.unit === 'kg' ? 'kg' : 'pc';
 const marginOf = p => { const pl = POLE(p?.pole_id); return +(pl && pl.margin_pct != null ? pl.margin_pct : R.settings.safety_margin) || 0; };

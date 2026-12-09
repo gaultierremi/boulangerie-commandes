@@ -3,205 +3,181 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Commandes — Au Four et au Jardin</title>
-<meta name="robots" content="noindex">
+<script>
+  // Anciens liens personnels (#c=…) et QR d'inscription (?type=…) → page de commande
+  if (/^#c=/.test(location.hash) || /[?&]type=/.test(location.search)) location.replace('commande.html' + location.search + location.hash);
+</script>
+<title>Au Four et au Jardin — Boulangerie artisanale au levain, Saint-Léonard, Liège</title>
+<meta name="description" content="Au Four et au Jardin, boulangerie artisanale de pain au levain naturel façonné à la main, rue Lamarck 57 dans le quartier Saint-Léonard à Liège. Pains, viennoiseries, pâtisseries. Commandes pour les professionnels.">
+<link rel="canonical" href="https://aufouretaujardin.com/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Au Four et au Jardin — Boulangerie au levain à Liège">
+<meta property="og:description" content="Pain au levain naturel, fait à la main dans le quartier Saint-Léonard. Rue Lamarck 57, 4000 Liège.">
+<meta property="og:url" content="https://aufouretaujardin.com/">
+<meta property="og:locale" content="fr_BE">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22%3E%3Cellipse cx=%2250%22 cy=%2258%22 rx=%2244%22 ry=%2230%22 fill=%22%237a4320%22/%3E%3C/svg%3E">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "Bakery",
+  "name": "Au Four et au Jardin",
+  "description": "Boulangerie artisanale de pain au levain naturel, façonné à la main, dans le quartier Saint-Léonard à Liège.",
+  "url": "https://aufouretaujardin.com/",
+  "telephone": "+32 499 82 63 97",
+  "email": "asblviens@outlook.com",
+  "address": {
+    "@type": "PostalAddress",
+    "streetAddress": "Rue Lamarck 57",
+    "postalCode": "4000",
+    "addressLocality": "Liège",
+    "addressRegion": "Wallonie",
+    "addressCountry": "BE"
+  },
+  "areaServed": "Liège",
+  "servesCuisine": "Boulangerie",
+  "priceRange": "€"
+}
+</script>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/style.css?v=3">
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
-.seg{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 14px}.seg button{min-height:40px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:var(--bg);cursor:pointer;font-weight:600}
-.seg button[aria-pressed=true]{background:var(--crust);color:light-dark(#fff,#17120e);border-color:var(--crust)}
-details.more summary{cursor:pointer;font-weight:600;padding:8px 0}
+/* VOICE: chaleureux, artisan, de quartier ; IDEA: le sac à pain du fournil
+   PICTURE: une miche au levain grignée, posée sur la terre du jardin
+   COLOUR: blanc farine, brun croûte, vert potager, accent blé ; TYPE: DM Serif Display + Inter
+   LAYOUT: une affiche d'accueil, puis bandes pleine largeur alternées */
+:root{color-scheme:light;--bg:#fffdf9;--ink:#2b1a10;--mute:#6f5d50;--crust:#7a4320;--green:#3f5f32;--wheat:#e8b04a;--soft:#f4ede2;--line:#e6dccd}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:'DM Serif Display',Georgia,serif;font-weight:400;line-height:1.05;margin:0;text-wrap:balance}
+a{color:var(--crust)}
+.band{padding:clamp(40px,7vw,96px) max(5vw,18px)}.wrap{max-width:1120px;margin:0 auto}
+.btn{display:inline-flex;align-items:center;min-height:48px;padding:0 22px;border-radius:999px;font-weight:600;text-decoration:none}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
-<div id="app"><p class="band">Chargement…</p></div>
-<script src="assets/vendor/supabase.js"></script>
-<script src="assets/config.js"></script>
-<script src="assets/common.js?v=3"></script>
-<script>
-{
-const { sb, h, longDate, shortDate, dlText, eur, left, errText, toast, store } = B;
-const app = document.getElementById('app');
-const KEY = 'boulangerie-code';
-const params = new URLSearchParams(location.search);
-const kindHint = params.get('type') === 'part' ? 'part' : 'pro';
-let mode = null;          // 'code' | 'account'
-let code = null, S = null, draft = null, busy = false;
 
-const logo = `<svg class="logo" viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="58" fill="var(--wheat)"/><ellipse cx="60" cy="68" rx="40" ry="22" fill="var(--crust)"/><ellipse cx="60" cy="62" rx="40" ry="20" fill="#c87a3c"/><path d="M38 56l10 10M54 52l10 10M70 52l10 10" stroke="#f3d29a" stroke-width="5" stroke-linecap="round"/></svg>`;
-const shell = inner => `<div class="band"><div class="login card">${logo}<h2 style="text-align:center">Au Four et au Jardin</h2>${inner}</div></div>`;
+<style>
+nav.top{position:sticky;top:0;z-index:5;background:rgba(255,253,249,.92);backdrop-filter:blur(6px);border-bottom:1px solid var(--line)}
+nav.top .wrap{display:flex;align-items:center;gap:18px;flex-wrap:wrap;padding:12px max(5vw,18px)}
+nav.top b{font:22px 'DM Serif Display',serif;flex:1;color:var(--crust)}
+nav.top a{text-decoration:none;font-weight:500;color:var(--ink)}
+.hero{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:clamp(24px,5vw,64px);align-items:center}
+.hero h1{font-size:clamp(42px,7vw,76px);color:var(--crust)}
+.hero p.lead{font-size:clamp(18px,2vw,21px);max-width:34em;color:var(--mute);margin:18px 0 26px}
+.cta{display:flex;gap:12px;flex-wrap:wrap}
+.cta .a{background:var(--crust);color:#fff}.cta .b{border:2px solid var(--green);color:var(--green)}
+.art{aspect-ratio:1/1;width:100%}
+.art svg{width:100%;height:100%;display:block}
+.loaf{transform-origin:50% 60%;animation:rise 1.6s ease-out both}
+@keyframes rise{from{transform:scale(.92) translateY(10px);opacity:0}to{transform:none;opacity:1}}
+@media(max-width:760px){.hero{grid-template-columns:1fr}.art{max-width:420px;margin:0 auto}nav.top .links{display:none}}
+</style>
+<nav class="top" aria-label="Navigation"><div class="wrap"><b>Au Four et au Jardin</b>
+  <span class="links" style="display:flex;gap:18px"><a href="#pain">Notre pain</a><a href="#histoire">L'histoire</a><a href="#pros">Professionnels</a><a href="#infos">Infos pratiques</a></span></div></nav>
 
-/* ---------- écrans de connexion ---------- */
-function loginView(tab = 'login', msg = '') {
-  const t = (k, l) => `<button type="button" data-a="tab" data-t="${k}" aria-pressed="${tab === k}">${l}</button>`;
-  let form = '';
-  if (tab === 'login') form = `<form id="f"><label class="f" for="em">Adresse e-mail</label><input class="i" id="em" type="email" autocomplete="username" required>
-    <label class="f" for="pw">Mot de passe</label><input class="i" id="pw" type="password" autocomplete="current-password" required>
-    <p class="err">${h(msg)}</p><button class="btn main" style="width:100%">Se connecter</button>
-    <p class="muted" style="font-size:14px">Mot de passe oublié ? Contactez la boulangerie.</p></form>`;
-  if (tab === 'signup') form = `<form id="f"><p class="muted" style="margin-top:0">Créez votre compte : la boulangerie le valide, puis vous pourrez commander.</p>
-    <label class="f" for="kind">Vous êtes</label><select class="i" id="kind"><option value="pro" ${kindHint === 'pro' ? 'selected' : ''}>Un professionnel (magasin, restaurant, école…)</option><option value="part" ${kindHint === 'part' ? 'selected' : ''}>Un particulier</option></select>
-    <label class="f" for="co">Nom de l'établissement <span class="muted">(ou votre nom)</span></label><input class="i" id="co" required maxlength="120">
-    <label class="f" for="ct">Personne de contact</label><input class="i" id="ct" maxlength="120">
-    <label class="f" for="ph">Téléphone</label><input class="i" id="ph" type="tel" maxlength="40">
-    <label class="f" for="em">Adresse e-mail</label><input class="i" id="em" type="email" autocomplete="username" required>
-    <label class="f" for="pw">Mot de passe <span class="muted">(6 caractères minimum)</span></label><input class="i" id="pw" type="password" autocomplete="new-password" minlength="6" required>
-    <p class="err">${h(msg)}</p><button class="btn main" style="width:100%">Créer mon compte</button></form>`;
-  if (tab === 'code') form = `<form id="f"><label class="f" for="code">Code d'accès reçu de la boulangerie</label><input class="i" id="code" autocomplete="off" autocapitalize="characters" required>
-    <p class="err">${h(msg)}</p><button class="btn main" style="width:100%">Entrer</button></form>`;
-  app.innerHTML = shell(`<div class="seg" style="justify-content:center">${t('login', 'Se connecter')}${t('signup', 'Créer un compte')}${t('code', "J'ai un code")}</div>${form}`);
-  const f = document.getElementById('f'), v = id => (document.getElementById(id)?.value || '').trim();
-  f.onsubmit = async e => {
-    e.preventDefault(); if (busy) return; busy = true; app.classList.add('loading');
-    try {
-      if (tab === 'code') return await loginCode(v('code'));
-      if (tab === 'login') {
-        const { error } = await sb.auth.signInWithPassword({ email: v('em'), password: document.getElementById('pw').value });
-        if (error) return loginView('login', errText(error));
-        return await loadAccount();
-      }
-      const info = { kind: v('kind'), co: v('co'), ct: v('ct'), ph: v('ph') };
-      const { data, error } = await sb.auth.signUp({ email: v('em'), password: document.getElementById('pw').value });
-      if (error) return loginView('signup', errText(error));
-      if (!data.session) return loginView('login', 'Compte créé. Confirmez votre adresse e-mail puis connectez-vous.');
-      const r = await sb.rpc('me_request', { p_kind: info.kind, p_company: info.co, p_contact: info.ct, p_phone: info.ph });
-      if (r.error) return loginView('signup', errText(r.error));
-      mode = 'account'; return showStatus(r.data);
-    } finally { busy = false; app.classList.remove('loading'); }
-  };
-}
+<header class="band"><div class="wrap hero">
+  <div>
+    <h1>Du pain au levain, fait à la main à Saint-Léonard</h1>
+    <p class="lead">Une boulangerie artisanale de quartier, rue Lamarck à Liège. Levain naturel et façonnage à la main, dans un fournil aménagé avec des matériaux chinés.</p>
+    <div class="cta"><a class="btn a" href="#infos">Nous trouver</a><a class="btn b" href="commande.html">Espace commandes</a></div>
+  </div>
+  <div class="art" aria-hidden="true">
+    <svg viewBox="0 0 400 400">
+      <defs>
+        <radialGradient id="crust" cx="45%" cy="35%" r="70%"><stop offset="0" stop-color="#d79a55"/><stop offset=".55" stop-color="#a8622c"/><stop offset="1" stop-color="#6e3a18"/></radialGradient>
+        <linearGradient id="soil" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6b4a2f"/><stop offset="1" stop-color="#4a3220"/></linearGradient>
+      </defs>
+      <circle cx="200" cy="200" r="190" fill="#f4ede2"/>
+      <path d="M30 285 Q200 250 370 285 L370 330 Q200 400 30 330Z" fill="url(#soil)"/>
+      <g fill="#3f5f32">
+        <path d="M70 285 q-6-40 10-62 q4 30-2 62z"/><path d="M84 286 q14-34 38-40 q-14 22-28 42z"/>
+        <path d="M318 284 q-10-46 8-70 q8 34 0 70z"/><path d="M330 285 q16-30 40-32 q-16 18-32 34z"/>
+        <path d="M300 286 q-22-26-44-26 q20 14 34 28z"/>
+      </g>
+      <g class="loaf">
+        <ellipse cx="200" cy="270" rx="142" ry="18" fill="#000" opacity=".18"/>
+        <path d="M62 250 C62 160 128 118 200 118 C272 118 338 160 338 250 C338 268 300 276 200 276 C100 276 62 268 62 250Z" fill="url(#crust)"/>
+        <path d="M118 170 Q200 140 282 170" stroke="#f3d29a" stroke-width="9" fill="none" stroke-linecap="round" opacity=".9"/>
+        <path d="M108 205 Q200 175 292 205" stroke="#f3d29a" stroke-width="9" fill="none" stroke-linecap="round" opacity=".8"/>
+        <path d="M118 238 Q200 212 282 238" stroke="#f3d29a" stroke-width="8" fill="none" stroke-linecap="round" opacity=".7"/>
+        <g fill="#fff7e6" opacity=".55"><circle cx="150" cy="150" r="2.5"/><circle cx="240" cy="140" r="2"/><circle cx="265" cy="190" r="2.5"/><circle cx="135" cy="225" r="2"/><circle cx="210" cy="222" r="2.5"/></g>
+      </g>
+      <g stroke="#e8b04a" stroke-width="4" stroke-linecap="round" fill="#e8b04a">
+        <path d="M345 120 L345 40" fill="none"/><ellipse cx="337" cy="58" rx="6" ry="11" transform="rotate(-25 337 58)"/><ellipse cx="353" cy="58" rx="6" ry="11" transform="rotate(25 353 58)"/>
+        <ellipse cx="337" cy="80" rx="6" ry="11" transform="rotate(-25 337 80)"/><ellipse cx="353" cy="80" rx="6" ry="11" transform="rotate(25 353 80)"/><ellipse cx="345" cy="40" rx="5" ry="10"/>
+      </g>
+    </svg>
+  </div>
+</div></header>
 
-async function loginCode(c) {
-  const { data, error } = await sb.rpc('client_session', { p_code: c });
-  if (error) { store.del(KEY); return loginView('code', errText(error)); }
-  mode = 'code'; code = c; store.set(KEY, c); S = data; draft = null; render();
-}
-async function loadAccount() {
-  const { data, error } = await sb.rpc('me_session');
-  if (error) { await sb.auth.signOut(); return loginView('login', errText(error)); }
-  mode = 'account'; showStatus(data);
-}
-function showStatus(d) {
-  if (d.status === 'admin') { location.href = 'admin.html'; return; }
-  if (d.status === 'new') return requestView();
-  if (d.status === 'pending') { app.innerHTML = shell(`<p style="text-align:center"><span class="pill open">Demande envoyée</span></p><p>Merci${d.company ? ', ' + h(d.company) : ''} ! La boulangerie doit valider votre compte. Vous pourrez commander dès que c'est fait.</p><button class="btn" data-a="refresh" style="width:100%">Vérifier à nouveau</button><p></p><button class="btn ghost sm" data-a="logout">Se déconnecter</button>`); return; }
-  if (d.status === 'refused') { app.innerHTML = shell(`<p>Votre demande n'a pas été acceptée. Contactez la boulangerie pour plus d'informations.</p><button class="btn ghost sm" data-a="logout">Se déconnecter</button>`); return; }
-  S = d; draft = null; render();
-}
-function requestView() {
-  app.innerHTML = shell(`<p>Dernière étape : présentez-vous pour que la boulangerie valide votre compte.</p><form id="f">
-    <label class="f" for="kind">Vous êtes</label><select class="i" id="kind"><option value="pro">Un professionnel</option><option value="part" ${kindHint === 'part' ? 'selected' : ''}>Un particulier</option></select>
-    <label class="f" for="co">Nom de l'établissement (ou votre nom)</label><input class="i" id="co" required>
-    <label class="f" for="ct">Personne de contact</label><input class="i" id="ct"><label class="f" for="ph">Téléphone</label><input class="i" id="ph" type="tel">
-    <p class="err" id="err"></p><button class="btn main" style="width:100%">Envoyer la demande</button></form>`);
-  document.getElementById('f').onsubmit = async e => {
-    e.preventDefault(); const v = id => document.getElementById(id).value.trim();
-    const { data, error } = await sb.rpc('me_request', { p_kind: v('kind'), p_company: v('co'), p_contact: v('ct'), p_phone: v('ph') });
-    if (error) return document.getElementById('err').textContent = errText(error);
-    showStatus(data);
-  };
-}
+<style>
+.pain{background:var(--soft)}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:22px;margin-top:30px}
+.col h3{font-size:26px;color:var(--green);margin-bottom:8px}
+.col p{margin:0;color:var(--mute)}
+.names{display:flex;flex-wrap:wrap;gap:10px;margin-top:30px;padding:0;list-style:none}
+.names li{background:var(--bg);border:1px solid var(--line);border-radius:999px;padding:8px 16px;font-weight:600;color:var(--crust)}
+h2{font-size:clamp(32px,4.5vw,48px);color:var(--crust)}
+</style>
+<section class="band pain" id="pain"><div class="wrap">
+  <h2>Notre pain</h2>
+  <div class="cols">
+    <div class="col"><h3>Le levain naturel</h3><p>Pas de raccourci : nos pains lèvent au levain, avec le temps qu'il faut. C'est ce qui leur donne leur goût, leur mie et leur conservation.</p></div>
+    <div class="col"><h3>Fait à la main</h3><p>Chaque pâte est pétrie, façonnée et enfournée par nos soins, dans notre fournil du quartier.</p></div>
+    <div class="col"><h3>Viennoiseries et douceurs</h3><p>Cramiques, brioches, babka, cookies, financiers… et selon la saison, quelques surprises sorties du four.</p></div>
+  </div>
+  <ul class="names" aria-label="Quelques-uns de nos pains"><li>Juste Leblanc</li><li>Le Mi</li><li>Le Paysan</li><li>Grizzzli</li><li>White Rabbit</li><li>Tic &amp; Tac</li><li>Prosta+</li><li>Level Complete</li><li>La Fermière</li><li>Le Fermier</li><li>Paris 13e</li><li>Baguette</li></ul>
+  <p style="color:var(--mute);margin-top:14px">Des noms qui intriguent ? Demandez-nous ce qu'il y a dedans au comptoir.</p>
+</div></section>
 
-/* ---------- commande ---------- */
-const P = id => S.products.find(p => p.id === id);
-function totals() {
-  let n = 0, m = 0;
-  for (const [p, q] of Object.entries(draft.items)) { if (!(q > 0)) continue; n++; m += (P(p)?.price || 0) * q; }
-  return `${n} article${n > 1 ? 's' : ''} · ${eur(m)} HTVA <span class="muted">(${eur(m * 1.06)} TVAC, estimation)</span>`;
-}
-function render() {
-  const day = S.day, lock = day.locked, saved = S.order;
-  if (!draft || draft.date !== day.date) draft = { date: day.date, items: { ...(saved?.items || {}) }, note: saved?.note || '', dirty: false };
-  const usual = S.products.filter(p => p.usual), others = S.products.filter(p => !p.usual);
-  const row = p => { const step = p.unit === 'kg' ? 0.5 : 1; return `<div class="prod"><div><b>${h(p.name)}</b><small>${eur(p.price)} HTVA / ${p.unit === 'kg' ? 'kg' : 'pièce'}</small></div>
-    <div class="step"><button data-a="dec" data-p="${h(p.id)}" data-s="${step}" ${lock ? 'disabled' : ''} aria-label="Moins">−</button>
-    <input type="number" inputmode="decimal" min="0" step="${step}" data-q="${h(p.id)}" value="${+draft.items[p.id] || 0}" ${lock ? 'disabled' : ''} aria-label="Quantité ${h(p.name)}">
-    <button data-a="inc" data-p="${h(p.id)}" data-s="${step}" ${lock ? 'disabled' : ''} aria-label="Plus">+</button></div></div>`; };
-  const ORDER = ['Pains', 'Miches', 'Pains spéciaux', 'Viennoiseries', 'Pâtisseries', 'Biscuits', 'Farines'];
-  const rank = c => { const i = ORDER.indexOf(c); return i < 0 ? 99 : i; };
-  const group = list => { const cats = [...new Set(list.map(p => p.category))].sort((a, b) => rank(a) - rank(b) || a.localeCompare(b)); return cats.map(c => `<h3>${h(c)}</h3>${list.filter(p => p.category === c).map(row).join('')}`).join(''); };
-  const days = S.days || [];
-  app.innerHTML = `<header class="top"><div class="wrap"><h1>${h(S.shop.name)}</h1><span class="who">${h(S.client.name)}</span>
-   <button class="btn ghost sm" data-a="logout">Se déconnecter</button></div></header>
-  <div class="band"><div class="wrap">
-  <div class="card"><h2>Commande pour ${h(longDate(day.date))}</h2>
-  ${days.length > 1 ? `<div class="seg">${days.map(d => `<button data-a="day" data-d="${d.date}" aria-pressed="${d.date === day.date}">${h(shortDate(d.date))}</button>`).join('')}</div>` : ''}
-  <p>${lock ? `<span class="pill shut">Clôturée</span> Contactez la boulangerie pour tout changement.`
-    : `<span class="pill open">Modifiable</span> jusqu'au ${h(dlText(day.deadline))} <span class="muted" id="left">(${left(day.deadline)})</span>`}</p>
-  ${S.shop.pickup_info ? `<p class="muted">${h(S.shop.pickup_info)}</p>` : ''}
-  <p class="muted" style="margin:0">${saved ? `Commande enregistrée le ${new Date(saved.updated_at).toLocaleString('fr-BE', { weekday: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}.` : 'Aucune commande enregistrée pour ce jour.'}</p>
-  ${S.last && !lock ? `<p style="margin:10px 0 0"><button class="btn sm" data-a="copylast">Reprendre ma commande du ${h(longDate(S.last.date))}</button></p>` : ''}</div>
-  ${usual.length ? `<div class="card"><h2 style="font-size:20px">Vos produits habituels</h2>${group(usual)}</div>` : ''}
-  ${others.length ? `<div class="card">${usual.length ? `<details class="more"><summary>Autres produits (${others.length})</summary>${group(others)}</details>` : group(others)}</div>` : ''}
-  <div class="card"><label class="f" for="note" style="margin-top:0">Remarque pour la boulangerie</label>
-  <textarea class="i" id="note" maxlength="500" ${lock ? 'disabled' : ''} placeholder="Ex. : pains bien cuits…">${h(draft.note)}</textarea></div>
-  </div></div>
-  <div class="sum"><span class="t" id="tot">${totals()}</span>
-  ${lock ? '' : `<span class="muted" id="dirty">${draft.dirty ? 'Non enregistré' : ''}</span><button class="btn main" data-a="save">Valider ma commande</button>`}</div>`;
-}
-function setQty(pid, q) {
-  q = Math.max(0, Math.min(99999, Math.round((+String(q).replace(',', '.') || 0) * 1000) / 1000));
-  draft.items[pid] = q; draft.dirty = true;
-  const i = app.querySelector(`[data-q="${CSS.escape(pid)}"]`); if (i && +i.value !== q) i.value = q;
-  document.getElementById('tot').innerHTML = totals();
-  const d = document.getElementById('dirty'); if (d) d.textContent = 'Non enregistré';
-}
-let leaveOk = false;
-async function switchDay(ds) {
-  if (draft?.dirty && !leaveOk) { leaveOk = true; return toast('Modifications non enregistrées : touchez à nouveau pour changer de jour'); }
-  leaveOk = false;
-  const r = mode === 'code' ? await sb.rpc('client_order_for', { p_code: code, p_date: ds }) : await sb.rpc('me_order_for', { p_date: ds });
-  if (r.error) return toast(errText(r.error));
-  S.day = r.data.day; S.order = r.data.order; draft = null; render();
-}
-async function save() {
-  if (busy) return; busy = true;
-  const items = Object.fromEntries(Object.entries(draft.items).filter(([, q]) => q > 0).map(([p, q]) => [p, String(q)]));
-  const keep = draft.date;
-  const r = mode === 'code'
-    ? await sb.rpc('client_save_order', { p_code: code, p_date: keep, p_items: items, p_note: draft.note })
-    : await sb.rpc('me_save_order', { p_date: keep, p_items: items, p_note: draft.note });
-  busy = false;
-  if (r.error) { toast(errText(r.error)); if (/CLOTUREES/.test(r.error.message)) refresh(); return; }
-  S = r.data; draft = null;
-  if (keep !== S.day.date) await switchDay(keep); else render();
-  toast(Object.keys(items).length ? 'Commande enregistrée ✓' : 'Commande annulée');
-}
-async function refresh() { draft = null; if (mode === 'code') return loginCode(code); return loadAccount(); }
+<style>
+.story{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(24px,5vw,64px);align-items:start}
+.story p{margin:0 0 16px}
+.quote{border-left:6px solid var(--wheat);padding:6px 0 6px 22px;font:clamp(22px,2.6vw,28px)/1.3 'DM Serif Display',serif;color:var(--green)}
+@media(max-width:760px){.story{grid-template-columns:1fr}}
+</style>
+<section class="band" id="histoire"><div class="wrap story">
+  <div><h2>Au four… et au jardin</h2>
+    <p class="quote" style="margin-top:24px">Faire du bon pain, et le faire avec le quartier.</p></div>
+  <div>
+    <p>Au Four et au Jardin, c'est l'histoire de Sarah et Kevon, qui faisaient leur pain eux-mêmes depuis des années avant d'ouvrir leur boulangerie artisanale dans le quartier Saint-Léonard, à Liège.</p>
+    <p>Le fournil a été aménagé à partir de matériaux chinés, et le projet, porté par l'ASBL Viens !, va au-delà du pain : partager et transmettre des savoir-faire anciens, de l'alimentation à l'habitat.</p>
+    <p>Aujourd'hui, notre pain se trouve au comptoir de la rue Lamarck et chez plusieurs épiceries, coopératives et restaurants de la région.</p>
+  </div>
+</div></section>
 
-document.addEventListener('click', async e => {
-  const b = e.target.closest('[data-a]'); if (!b) return; const a = b.dataset.a;
-  if (a === 'tab') return loginView(b.dataset.t);
-  if (a === 'logout') { store.del(KEY); await sb.auth.signOut(); code = S = draft = null; mode = null; return loginView(); }
-  if (a === 'refresh') return refresh();
-  if (a === 'day') return switchDay(b.dataset.d);
-  if (a === 'inc' || a === 'dec') return setQty(b.dataset.p, (+draft.items[b.dataset.p] || 0) + (a === 'inc' ? 1 : -1) * (+b.dataset.s || 1));
-  if (a === 'copylast') { draft.items = { ...S.last.items }; draft.dirty = true; render(); return toast('Commande reprise — pensez à valider'); }
-  if (a === 'save') return save();
-});
-document.addEventListener('input', e => {
-  const t = e.target;
-  if (t.dataset.q !== undefined) return setQty(t.dataset.q, t.value);
-  if (t.id === 'note' && draft) { draft.note = t.value; draft.dirty = true; const d = document.getElementById('dirty'); if (d) d.textContent = 'Non enregistré'; }
-});
-setInterval(() => {
-  if (!S || !S.day) return;
-  const l = left(S.day.deadline);
-  if (!l && !S.day.locked && !draft?.dirty) return refresh();
-  const e = document.getElementById('left'); if (e) e.textContent = `(${l || 'clôture imminente'})`;
-}, 30000);
+<style>
+.pros{background:var(--green);color:#f4f1e8}
+.pros h2{color:#fff}.pros p{max-width:40em;color:#dfe6d6}
+.pros .btn{background:var(--wheat);color:#2b1a10;margin-top:10px}
+</style>
+<section class="band pros" id="pros"><div class="wrap">
+  <h2>Épiceries, restaurants, collectivités</h2>
+  <p>Vous voulez proposer notre pain ? Nos clients professionnels commandent en ligne quelques jours à l'avance et retrouvent leurs prix et leurs commandes habituelles.</p>
+  <a class="btn" href="commande.html?type=pro">Créer un compte professionnel</a>
+  <p style="margin-top:14px;font-size:15px">Déjà client ? <a href="commande.html" style="color:#fff">Accéder à l'espace commandes</a></p>
+</div></section>
 
-(async () => {
-  if (!B.ready) { app.innerHTML = '<div class="band"><div class="card"><h2>Site en préparation</h2></div></div>'; return; }
-  const m = location.hash.match(/^#c=([\w-]+)/);
-  if (m) { history.replaceState(null, '', location.pathname + location.search); return loginCode(decodeURIComponent(m[1])); }
-  const { data: { session } } = await sb.auth.getSession();
-  if (session) return loadAccount();
-  if (store.get(KEY)) return loginCode(store.get(KEY));
-  loginView(params.get('type') ? 'signup' : 'login');
-})();
-}
-</script>
+<style>
+.info{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:22px;margin-top:26px}
+.card{background:var(--soft);border-radius:18px;padding:24px}
+.card h3{font-size:24px;color:var(--crust);margin-bottom:8px}
+.card p{margin:0}
+.nowrap{white-space:nowrap}
+footer{border-top:1px solid var(--line);padding:26px max(5vw,18px);color:var(--mute);font-size:15px}
+footer .wrap{display:flex;gap:16px;flex-wrap:wrap;justify-content:space-between}
+</style>
+<section class="band" id="infos"><div class="wrap">
+  <h2>Infos pratiques</h2>
+  <div class="info">
+    <div class="card"><h3>Adresse</h3><p>Rue Lamarck 57<br>4000 Liège<br>Quartier Saint-Léonard</p>
+      <p style="margin-top:12px"><a href="https://www.google.com/maps/search/?api=1&amp;query=Au%20Four%20et%20au%20Jardin%20Rue%20Lamarck%2057%20Li%C3%A8ge">Voir sur Google Maps</a></p></div>
+    <div class="card"><h3>Contact</h3><p>Téléphone : <a class="nowrap" href="tel:+32499826397">0499 82 63 97</a><br>E-mail : <a href="mailto:asblviens@outlook.com">asblviens@outlook.com</a></p></div>
+    <div class="card"><h3>Horaires</h3><p>Nos horaires d'ouverture sont indiqués sur notre fiche Google. En cas de doute, un petit coup de fil !</p></div>
+  </div>
+</div></section>
+
+<footer><div class="wrap"><span>© Au Four et au Jardin — Viens ! ASBL · Rue Lamarck 57, 4000 Liège</span><span><a href="commande.html">Espace commandes</a></span></div></footer>
 </body>
 </html>

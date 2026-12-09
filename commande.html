@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Commandes — Au Four et au Jardin</title>
+<meta name="robots" content="noindex">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22%3E%3Cellipse cx=%2250%22 cy=%2258%22 rx=%2244%22 ry=%2230%22 fill=%22%237a4320%22/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/style.css?v=3">
+<style>
+.seg{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 14px}.seg button{min-height:40px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:var(--bg);cursor:pointer;font-weight:600}
+.seg button[aria-pressed=true]{background:var(--crust);color:light-dark(#fff,#17120e);border-color:var(--crust)}
+details.more summary{cursor:pointer;font-weight:600;padding:8px 0}
+</style>
+</head>
+<body>
+<div id="app"><p class="band">Chargement…</p></div>
+<script src="assets/vendor/supabase.js"></script>
+<script src="assets/config.js"></script>
+<script src="assets/common.js?v=3"></script>
+<script>
+{
+const { sb, h, longDate, shortDate, dlText, eur, left, errText, toast, store } = B;
+const app = document.getElementById('app');
+const KEY = 'boulangerie-code';
+const params = new URLSearchParams(location.search);
+const kindHint = params.get('type') === 'part' ? 'part' : 'pro';
+let mode = null;          // 'code' | 'account'
+let code = null, S = null, draft = null, busy = false;
+
+const logo = `<svg class="logo" viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="58" fill="var(--wheat)"/><ellipse cx="60" cy="68" rx="40" ry="22" fill="var(--crust)"/><ellipse cx="60" cy="62" rx="40" ry="20" fill="#c87a3c"/><path d="M38 56l10 10M54 52l10 10M70 52l10 10" stroke="#f3d29a" stroke-width="5" stroke-linecap="round"/></svg>`;
+const shell = inner => `<div class="band"><div class="login card">${logo}<h2 style="text-align:center">Au Four et au Jardin</h2>${inner}</div></div>`;
+
+/* ---------- écrans de connexion ---------- */
+function loginView(tab = 'login', msg = '') {
+  const t = (k, l) => `<button type="button" data-a="tab" data-t="${k}" aria-pressed="${tab === k}">${l}</button>`;
+  let form = '';
+  if (tab === 'login') form = `<form id="f"><label class="f" for="em">Adresse e-mail</label><input class="i" id="em" type="email" autocomplete="username" required>
+    <label class="f" for="pw">Mot de passe</label><input class="i" id="pw" type="password" autocomplete="current-password" required>
+    <p class="err">${h(msg)}</p><button class="btn main" style="width:100%">Se connecter</button>
+    <p class="muted" style="font-size:14px">Mot de passe oublié ? Contactez la boulangerie.</p></form>`;
+  if (tab === 'signup') form = `<form id="f"><p class="muted" style="margin-top:0">Créez votre compte : la boulangerie le valide, puis vous pourrez commander.</p>
+    <label class="f" for="kind">Vous êtes</label><select class="i" id="kind"><option value="pro" ${kindHint === 'pro' ? 'selected' : ''}>Un professionnel (magasin, restaurant, école…)</option><option value="part" ${kindHint === 'part' ? 'selected' : ''}>Un particulier</option></select>
+    <label class="f" for="co">Nom de l'établissement <span class="muted">(ou votre nom)</span></label><input class="i" id="co" required maxlength="120">
+    <label class="f" for="ct">Personne de contact</label><input class="i" id="ct" maxlength="120">
+    <label class="f" for="ph">Téléphone</label><input class="i" id="ph" type="tel" maxlength="40">
+    <label class="f" for="em">Adresse e-mail</label><input class="i" id="em" type="email" autocomplete="username" required>
+    <label class="f" for="pw">Mot de passe <span class="muted">(6 caractères minimum)</span></label><input class="i" id="pw" type="password" autocomplete="new-password" minlength="6" required>
+    <p class="err">${h(msg)}</p><button class="btn main" style="width:100%">Créer mon compte</button></form>`;
+  if (tab === 'code') form = `<form id="f"><label class="f" for="code">Code d'accès reçu de la boulangerie</label><input class="i" id="code" autocomplete="off" autocapitalize="characters" required>
+    <p class="err">${h(msg)}</p><button class="btn main" style="width:100%">Entrer</button></form>`;
+  app.innerHTML = shell(`<div class="seg" style="justify-content:center">${t('login', 'Se connecter')}${t('signup', 'Créer un compte')}${t('code', "J'ai un code")}</div>${form}`);
+  const f = document.getElementById('f'), v = id => (document.getElementById(id)?.value || '').trim();
+  f.onsubmit = async e => {
+    e.preventDefault(); if (busy) return; busy = true; app.classList.add('loading');
+    try {
+      if (tab === 'code') return await loginCode(v('code'));
+      if (tab === 'login') {
+        const { error } = await sb.auth.signInWithPassword({ email: v('em'), password: document.getElementById('pw').value });
+        if (error) return loginView('login', errText(error));
+        return await loadAccount();
+      }
+      const info = { kind: v('kind'), co: v('co'), ct: v('ct'), ph: v('ph') };
+      const { data, error } = await sb.auth.signUp({ email: v('em'), password: document.getElementById('pw').value });
+      if (error) return loginView('signup', errText(error));
+      if (!data.session) return loginView('login', 'Compte créé. Confirmez votre adresse e-mail puis connectez-vous.');
+      const r = await sb.rpc('me_request', { p_kind: info.kind, p_company: info.co, p_contact: info.ct, p_phone: info.ph });
+      if (r.error) return loginView('signup', errText(r.error));
+      mode = 'account'; return showStatus(r.data);
+    } finally { busy = false; app.classList.remove('loading'); }
+  };
+}
+
+async function loginCode(c) {
+  const { data, error } = await sb.rpc('client_session', { p_code: c });
+  if (error) { store.del(KEY); return loginView('code', errText(error)); }
+  mode = 'code'; code = c; store.set(KEY, c); S = data; draft = null; render();
+}
+async function loadAccount() {
+  const { data, error } = await sb.rpc('me_session');
+  if (error) { await sb.auth.signOut(); return loginView('login', errText(error)); }
+  mode = 'account'; showStatus(data);
+}
+function showStatus(d) {
+  if (d.status === 'admin') { location.href = 'admin.html'; return; }
+  if (d.status === 'new') return requestView();
+  if (d.status === 'pending') { app.innerHTML = shell(`<p style="text-align:center"><span class="pill open">Demande envoyée</span></p><p>Merci${d.company ? ', ' + h(d.company) : ''} ! La boulangerie doit valider votre compte. Vous pourrez commander dès que c'est fait.</p><button class="btn" data-a="refresh" style="width:100%">Vérifier à nouveau</button><p></p><button class="btn ghost sm" data-a="logout">Se déconnecter</button>`); return; }
+  if (d.status === 'refused') { app.innerHTML = shell(`<p>Votre demande n'a pas été acceptée. Contactez la boulangerie pour plus d'informations.</p><button class="btn ghost sm" data-a="logout">Se déconnecter</button>`); return; }
+  S = d; draft = null; render();
+}
+function requestView() {
+  app.innerHTML = shell(`<p>Dernière étape : présentez-vous pour que la boulangerie valide votre compte.</p><form id="f">
+    <label class="f" for="kind">Vous êtes</label><select class="i" id="kind"><option value="pro">Un professionnel</option><option value="part" ${kindHint === 'part' ? 'selected' : ''}>Un particulier</option></select>
+    <label class="f" for="co">Nom de l'établissement (ou votre nom)</label><input class="i" id="co" required>
+    <label class="f" for="ct">Personne de contact</label><input class="i" id="ct"><label class="f" for="ph">Téléphone</label><input class="i" id="ph" type="tel">
+    <p class="err" id="err"></p><button class="btn main" style="width:100%">Envoyer la demande</button></form>`);
+  document.getElementById('f').onsubmit = async e => {
+    e.preventDefault(); const v = id => document.getElementById(id).value.trim();
+    const { data, error } = await sb.rpc('me_request', { p_kind: v('kind'), p_company: v('co'), p_contact: v('ct'), p_phone: v('ph') });
+    if (error) return document.getElementById('err').textContent = errText(error);
+    showStatus(data);
+  };
+}
+
+/* ---------- commande ---------- */
+const P = id => S.products.find(p => p.id === id);
+function totals() {
+  let n = 0, m = 0;
+  for (const [p, q] of Object.entries(draft.items)) { if (!(q > 0)) continue; n++; m += (P(p)?.price || 0) * q; }
+  return `${n} article${n > 1 ? 's' : ''} · ${eur(m)} HTVA <span class="muted">(${eur(m * 1.06)} TVAC, estimation)</span>`;
+}
+function render() {
+  const day = S.day, lock = day.locked, saved = S.order;
+  if (!draft || draft.date !== day.date) draft = { date: day.date, items: { ...(saved?.items || {}) }, note: saved?.note || '', dirty: false };
+  const usual = S.products.filter(p => p.usual), others = S.products.filter(p => !p.usual);
+  const row = p => { const step = p.unit === 'kg' ? 0.5 : 1; return `<div class="prod"><div><b>${h(p.name)}</b><small>${eur(p.price)} HTVA / ${p.unit === 'kg' ? 'kg' : 'pièce'}</small></div>
+    <div class="step"><button data-a="dec" data-p="${h(p.id)}" data-s="${step}" ${lock ? 'disabled' : ''} aria-label="Moins">−</button>
+    <input type="number" inputmode="decimal" min="0" step="${step}" data-q="${h(p.id)}" value="${+draft.items[p.id] || 0}" ${lock ? 'disabled' : ''} aria-label="Quantité ${h(p.name)}">
+    <button data-a="inc" data-p="${h(p.id)}" data-s="${step}" ${lock ? 'disabled' : ''} aria-label="Plus">+</button></div></div>`; };
+  const ORDER = ['Pains', 'Miches', 'Pains spéciaux', 'Viennoiseries', 'Pâtisseries', 'Biscuits', 'Farines'];
+  const rank = c => { const i = ORDER.indexOf(c); return i < 0 ? 99 : i; };
+  const group = list => { const cats = [...new Set(list.map(p => p.category))].sort((a, b) => rank(a) - rank(b) || a.localeCompare(b)); return cats.map(c => `<h3>${h(c)}</h3>${list.filter(p => p.category === c).map(row).join('')}`).join(''); };
+  const days = S.days || [];
+  app.innerHTML = `<header class="top"><div class="wrap"><h1>${h(S.shop.name)}</h1><span class="who">${h(S.client.name)}</span>
+   <button class="btn ghost sm" data-a="logout">Se déconnecter</button></div></header>
+  <div class="band"><div class="wrap">
+  <div class="card"><h2>Commande pour ${h(longDate(day.date))}</h2>
+  ${days.length > 1 ? `<div class="seg">${days.map(d => `<button data-a="day" data-d="${d.date}" aria-pressed="${d.date === day.date}">${h(shortDate(d.date))}</button>`).join('')}</div>` : ''}
+  <p>${lock ? `<span class="pill shut">Clôturée</span> Contactez la boulangerie pour tout changement.`
+    : `<span class="pill open">Modifiable</span> jusqu'au ${h(dlText(day.deadline))} <span class="muted" id="left">(${left(day.deadline)})</span>`}</p>
+  ${S.shop.pickup_info ? `<p class="muted">${h(S.shop.pickup_info)}</p>` : ''}
+  <p class="muted" style="margin:0">${saved ? `Commande enregistrée le ${new Date(saved.updated_at).toLocaleString('fr-BE', { weekday: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}.` : 'Aucune commande enregistrée pour ce jour.'}</p>
+  ${S.last && !lock ? `<p style="margin:10px 0 0"><button class="btn sm" data-a="copylast">Reprendre ma commande du ${h(longDate(S.last.date))}</button></p>` : ''}</div>
+  ${usual.length ? `<div class="card"><h2 style="font-size:20px">Vos produits habituels</h2>${group(usual)}</div>` : ''}
+  ${others.length ? `<div class="card">${usual.length ? `<details class="more"><summary>Autres produits (${others.length})</summary>${group(others)}</details>` : group(others)}</div>` : ''}
+  <div class="card"><label class="f" for="note" style="margin-top:0">Remarque pour la boulangerie</label>
+  <textarea class="i" id="note" maxlength="500" ${lock ? 'disabled' : ''} placeholder="Ex. : pains bien cuits…">${h(draft.note)}</textarea></div>
+  </div></div>
+  <div class="sum"><span class="t" id="tot">${totals()}</span>
+  ${lock ? '' : `<span class="muted" id="dirty">${draft.dirty ? 'Non enregistré' : ''}</span><button class="btn main" data-a="save">Valider ma commande</button>`}</div>`;
+}
+function setQty(pid, q) {
+  q = Math.max(0, Math.min(99999, Math.round((+String(q).replace(',', '.') || 0) * 1000) / 1000));
+  draft.items[pid] = q; draft.dirty = true;
+  const i = app.querySelector(`[data-q="${CSS.escape(pid)}"]`); if (i && +i.value !== q) i.value = q;
+  document.getElementById('tot').innerHTML = totals();
+  const d = document.getElementById('dirty'); if (d) d.textContent = 'Non enregistré';
+}
+let leaveOk = false;
+async function switchDay(ds) {
+  if (draft?.dirty && !leaveOk) { leaveOk = true; return toast('Modifications non enregistrées : touchez à nouveau pour changer de jour'); }
+  leaveOk = false;
+  const r = mode === 'code' ? await sb.rpc('client_order_for', { p_code: code, p_date: ds }) : await sb.rpc('me_order_for', { p_date: ds });
+  if (r.error) return toast(errText(r.error));
+  S.day = r.data.day; S.order = r.data.order; draft = null; render();
+}
+async function save() {
+  if (busy) return; busy = true;
+  const items = Object.fromEntries(Object.entries(draft.items).filter(([, q]) => q > 0).map(([p, q]) => [p, String(q)]));
+  const keep = draft.date;
+  const r = mode === 'code'
+    ? await sb.rpc('client_save_order', { p_code: code, p_date: keep, p_items: items, p_note: draft.note })
+    : await sb.rpc('me_save_order', { p_date: keep, p_items: items, p_note: draft.note });
+  busy = false;
+  if (r.error) { toast(errText(r.error)); if (/CLOTUREES/.test(r.error.message)) refresh(); return; }
+  S = r.data; draft = null;
+  if (keep !== S.day.date) await switchDay(keep); else render();
+  toast(Object.keys(items).length ? 'Commande enregistrée ✓' : 'Commande annulée');
+}
+async function refresh() { draft = null; if (mode === 'code') return loginCode(code); return loadAccount(); }
+
+document.addEventListener('click', async e => {
+  const b = e.target.closest('[data-a]'); if (!b) return; const a = b.dataset.a;
+  if (a === 'tab') return loginView(b.dataset.t);
+  if (a === 'logout') { store.del(KEY); await sb.auth.signOut(); code = S = draft = null; mode = null; return loginView(); }
+  if (a === 'refresh') return refresh();
+  if (a === 'day') return switchDay(b.dataset.d);
+  if (a === 'inc' || a === 'dec') return setQty(b.dataset.p, (+draft.items[b.dataset.p] || 0) + (a === 'inc' ? 1 : -1) * (+b.dataset.s || 1));
+  if (a === 'copylast') { draft.items = { ...S.last.items }; draft.dirty = true; render(); return toast('Commande reprise — pensez à valider'); }
+  if (a === 'save') return save();
+});
+document.addEventListener('input', e => {
+  const t = e.target;
+  if (t.dataset.q !== undefined) return setQty(t.dataset.q, t.value);
+  if (t.id === 'note' && draft) { draft.note = t.value; draft.dirty = true; const d = document.getElementById('dirty'); if (d) d.textContent = 'Non enregistré'; }
+});
+setInterval(() => {
+  if (!S || !S.day) return;
+  const l = left(S.day.deadline);
+  if (!l && !S.day.locked && !draft?.dirty) return refresh();
+  const e = document.getElementById('left'); if (e) e.textContent = `(${l || 'clôture imminente'})`;
+}, 30000);
+
+(async () => {
+  if (!B.ready) { app.innerHTML = '<div class="band"><div class="card"><h2>Site en préparation</h2></div></div>'; return; }
+  const m = location.hash.match(/^#c=([\w-]+)/);
+  if (m) { history.replaceState(null, '', location.pathname + location.search); return loginCode(decodeURIComponent(m[1])); }
+  const { data: { session } } = await sb.auth.getSession();
+  if (session) return loadAccount();
+  if (store.get(KEY)) return loginCode(store.get(KEY));
+  loginView(params.get('type') ? 'signup' : 'login');
+})();
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,5 @@
+User-agent: *
+Allow: /
+Disallow: /admin.html
+Disallow: /commande.html
+Sitemap: https://aufouretaujardin.com/sitemap.xml
