@@ -86,10 +86,11 @@ nav.top a{text-decoration:none;font-weight:500;color:var(--ink)}
     <svg viewBox="0 0 400 400">
       <defs>
         <radialGradient id="crust" cx="45%" cy="35%" r="70%"><stop offset="0" stop-color="#d79a55"/><stop offset=".55" stop-color="#a8622c"/><stop offset="1" stop-color="#6e3a18"/></radialGradient>
+        <clipPath id="disc"><circle cx="200" cy="200" r="190"/></clipPath>
         <linearGradient id="soil" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6b4a2f"/><stop offset="1" stop-color="#4a3220"/></linearGradient>
       </defs>
       <circle cx="200" cy="200" r="190" fill="#f4ede2"/>
-      <path d="M30 285 Q200 250 370 285 L370 330 Q200 400 30 330Z" fill="url(#soil)"/>
+      <path d="M0 280 Q200 245 400 280 L400 400 L0 400Z" fill="url(#soil)" clip-path="url(#disc)"/>
       <g fill="#3f5f32">
         <path d="M70 285 q-6-40 10-62 q4 30-2 62z"/><path d="M84 286 q14-34 38-40 q-14 22-28 42z"/>
         <path d="M318 284 q-10-46 8-70 q8 34 0 70z"/><path d="M330 285 q16-30 40-32 q-16 18-32 34z"/>
