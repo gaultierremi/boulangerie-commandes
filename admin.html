@@ -8,22 +8,51 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="assets/style.css">
+<style>
+.badge{display:inline-block;min-width:22px;padding:0 6px;border-radius:999px;background:var(--warn);color:#fff;font-size:13px;line-height:22px;text-align:center;margin-left:6px}
+.pole{border-left:6px solid var(--wheat)}
+.pole h2 small{font:500 14px Inter,sans-serif;color:var(--mute)}
+.qrbox svg{width:180px;height:180px;background:#fff;padding:8px;border-radius:8px}
+.lnk{font-size:13px;word-break:break-all}
+#print{display:none}
+@media print{
+  body{background:#fff;color:#000}
+  #app,.toast{display:none!important}
+  #print{display:block}
+  .doc{page-break-after:always;font:13px/1.45 Inter,sans-serif;color:#000;padding:10mm}
+  .doc:last-child{page-break-after:auto}
+  .doc h1{font:700 22px Outfit,sans-serif;margin:0 0 4px}
+  .doc table{width:100%;border-collapse:collapse;margin-top:10px}
+  .doc th,.doc td{border-bottom:1px solid #999;padding:5px 4px;text-align:left}
+  .doc td.n,.doc th.n{text-align:right}
+  .doc .head{display:flex;justify-content:space-between;gap:20px;margin-bottom:12px}
+  .doc .tot td{border:0;font-weight:600}
+  .doc .sign{margin-top:28px;display:flex;justify-content:space-between}
+}
+</style>
 </head>
 <body>
 <div id="app"><p class="band">Chargement…</p></div>
+<div id="print"></div>
 <script src="assets/vendor/supabase.js"></script>
+<script src="assets/vendor/qrcode.js"></script>
 <script src="assets/config.js"></script>
 <script src="assets/common.js"></script>
 <script>
 {
-const { sb, h, ymd, parse, longDate, dlText, eur, left, fmtQty, errText, toast } = B;
+const { sb, h, ymd, parse, longDate, dlText, eur, fmtQty, errText, toast, num } = B;
 const app = document.getElementById('app');
 const DAYS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
-let R = null;            // données de référence : settings, ingredients, products, clients
-let tab = 'prod', pday = null, editP = null, asClient = null, draft = null, day = null, orders = [];
-const P = id => R.products.find(p => p.id === id), ING = id => R.ingredients.find(i => i.id === id), C = id => R.clients.find(c => c.id === id);
-const siteUrl = () => location.href.replace(/admin\.html.*$/, '').replace(/#.*$/, '');
+let R = null;   // référentiel
+let tab = 'prod', pday = null, editP = null, asClient = null, draft = null, openPrices = null;
+let day = null, orders = [], future = [];
+const P = id => R.products.find(p => p.id === id), ING = id => R.ingredients.find(i => i.id === id), C = id => R.clients.find(c => c.id === id), POLE = id => R.poles.find(p => p.id === id);
+const siteUrl = () => location.href.replace(/admin\.html.*$/, '').replace(/[?#].*$/, '');
 async function q(promise) { const { data, error } = await promise; if (error) { toast(errText(error)); throw error; } return data; }
+const unitLbl = p => p?.unit === 'kg' ? 'kg' : 'pc';
+const marginOf = p => { const pl = POLE(p?.pole_id); return +(pl && pl.margin_pct != null ? pl.margin_pct : R.settings.safety_margin) || 0; };
+const withMargin = (p, qn) => { const m = marginOf(p) / 100; return p?.unit === 'kg' ? Math.round(qn * (1 + m) * 100) / 100 : Math.ceil(qn * (1 + m) - 1e-9); };
+const priceOf = (cid, pid) => { const cp = (C(cid)?.client_prices || []).find(x => x.product_id === pid); return cp ? +cp.price : +(P(pid)?.price || 0); };
 
 /* ---------- connexion ---------- */
 function loginView(msg) {
@@ -33,7 +62,7 @@ function loginView(msg) {
   <p class="err">${h(msg || '')}</p><button class="btn main" style="width:100%">Se connecter</button></form></div></div>`;
   document.getElementById('lf').onsubmit = async e => {
     e.preventDefault(); app.classList.add('loading');
-    const { error } = await sb.auth.signInWithPassword({ email: document.getElementById("em").value.trim(), password: document.getElementById("pw").value });
+    const { error } = await sb.auth.signInWithPassword({ email: document.getElementById('em').value.trim(), password: document.getElementById('pw').value });
     app.classList.remove('loading');
     if (error) return loginView('E-mail ou mot de passe incorrect.');
     start();
@@ -47,22 +76,26 @@ async function start() {
   await loadRef(); pday = pday || defaultDay(); render();
 }
 async function loadRef() {
-  const [s, i, p, c] = await Promise.all([
+  const [s, po, i, p, c, dd, cu] = await Promise.all([
     q(sb.from('settings').select('*').eq('id', 1).single()),
+    q(sb.from('poles').select('*').order('sort')),
     q(sb.from('ingredients').select('*').order('name')),
-    q(sb.from('products').select('*, recipe_items(ingredient_id, qty)').order('category').order('sort').order('name')),
-    q(sb.from('clients').select('*').order('name'))]);
-  R = { settings: s, ingredients: i, products: p, clients: c };
+    q(sb.from('products').select('*, recipe_items(ingredient_id, qty), recipe_steps(id, step_no, label, days_before, pole_id)').order('category').order('sort').order('name')),
+    q(sb.from('clients').select('*, client_prices(product_id, price)').order('name')),
+    q(sb.from('delivery_days').select('*').order('dow')),
+    q(sb.from('client_users').select('*').order('created_at', { ascending: false }))]);
+  R = { settings: s, poles: po, ingredients: i, products: p, clients: c, ddays: dd, users: cu };
 }
-function defaultDay() {   // prochain jour d'ouverture après aujourd'hui
-  const d = new Date();
-  for (let k = 1; k < 15; k++) { const x = new Date(d); x.setDate(d.getDate() + k); if (!R.settings.closed_days.includes(x.getDay())) return ymd(x); }
+function defaultDay() {
+  const d = new Date(), act = R.ddays.filter(x => x.active).map(x => x.dow);
+  for (let k = 1; k < 15; k++) { const x = new Date(d); x.setDate(d.getDate() + k); if (!act.length || act.includes(x.getDay())) return ymd(x); }
   return ymd(d);
 }
 
 /* ---------- squelette ---------- */
 function shell(inner) {
-  const T = [['prod', 'Production'], ['products', 'Produits & recettes'], ['ing', 'Ingrédients'], ['clients', 'Clients'], ['settings', 'Réglages']];
+  const pend = R.users.filter(u => u.status === 'pending').length;
+  const T = [['prod', 'Production'], ['cmd', 'Commandes & bons'], ['req', 'Demandes' + (pend ? `<span class="badge">${pend}</span>` : '')], ['products', 'Produits & recettes'], ['ing', 'Ingrédients'], ['clients', 'Clients & prix'], ['settings', 'Réglages']];
   app.innerHTML = `<header class="top"><div class="wrap"><h1>${h(R.settings.shop_name)}</h1><span class="who">Administration</span>
    <button class="btn ghost sm" data-a="logout">Se déconnecter</button></div></header>
   <div class="band"><div class="wrap"><nav class="tabs">${T.map(([k, l]) => `<button data-a="tab" data-t="${k}" aria-current="${tab === k}">${l}</button>`).join('')}</nav>${inner}</div></div>`;
@@ -70,124 +103,245 @@ function shell(inner) {
 async function render() {
   if (asClient) return orderView();
   if (tab === 'prod') return prodView();
-  shell({ products: productsPane, ing: ingPane, clients: clientsPane, settings: settingsPane }[tab]());
+  if (tab === 'cmd') return cmdView();
+  shell({ req: reqPane, products: productsPane, ing: ingPane, clients: clientsPane, settings: settingsPane }[tab]());
+  if (tab === 'settings') drawQr();
+}
+async function loadDay() {
+  const end = new Date(parse(pday)); end.setDate(end.getDate() + 7);
+  [day, orders, future] = await Promise.all([
+    q(sb.rpc('day_info', { d: pday })),
+    q(sb.from('orders').select('id, client_id, pickup_date, note, updated_at, updated_by, order_items(product_id, qty, unit_price)').eq('pickup_date', pday)),
+    q(sb.from('orders').select('pickup_date, order_items(product_id, qty)').gt('pickup_date', pday).lte('pickup_date', ymd(end)))]);
+}
+const dayBar = () => `<div class="row"><label class="f" for="pd" style="margin:0">Jour de retrait</label><input type="date" class="i" id="pd" value="${pday}" style="width:auto">
+   ${day.locked ? '<span class="pill shut">Commandes clôturées</span>' : `<span class="pill open">Ouvert</span><span class="muted">clôture ${h(dlText(day.deadline))}</span>`}
+   <button class="btn sm" data-a="refresh">Actualiser</button></div>
+  <h2 style="margin-top:14px">${h(longDate(pday))}</h2>${day.closed_day ? '<p style="color:var(--warn)">Ce jour n\'est pas un jour de retrait selon les réglages.</p>' : ''}`;
+
+/* ---------- production par pôle ---------- */
+function computeProd(list) {
+  const prod = {};
+  for (const o of list) for (const it of o.order_items) prod[it.product_id] = (prod[it.product_id] || 0) + +it.qty;
+  return prod;
+}
+async function prodView() {
+  await loadDay();
+  const prod = computeProd(orders);
+  const byPole = {};
+  for (const [pid, qn] of Object.entries(prod)) { const p = P(pid); const k = p?.pole_id || 0; (byPole[k] = byPole[k] || []).push([pid, qn]); }
+  // préparations à lancer ce jour pour les retraits suivants
+  const prep = [];
+  const fByDate = {}; for (const o of future) (fByDate[o.pickup_date] = fByDate[o.pickup_date] || []).push(o);
+  for (const [fd, list] of Object.entries(fByDate)) {
+    const diff = Math.round((parse(fd) - parse(pday)) / 864e5); const fp = computeProd(list);
+    for (const [pid, qn] of Object.entries(fp)) { const p = P(pid); for (const s of (p?.recipe_steps || [])) if (s.days_before === diff) prep.push({ fd, p, qn, s }); }
+  }
+  const poleIds = [...R.poles.map(p => p.id), 0].filter(k => byPole[k] || prep.some(x => (x.s.pole_id || x.p.pole_id || 0) === k));
+  const pcs = Object.values(prod).reduce((a, b) => a + b, 0);
+  shell(`<div class="card">${dayBar()}
+  <div class="row" style="margin-top:10px">${day.manual ? '<button class="btn" data-a="reopen">Rouvrir les commandes</button>' : day.locked ? '' : '<button class="btn wheat" data-a="close">Clôturer maintenant</button>'}
+   <button class="btn" data-a="printprod">Imprimer les feuilles de production</button><button class="btn" data-a="copyrecap">Copier le récapitulatif</button></div>
+  <div class="kpis"><div class="kpi"><b>${orders.length}</b><span>commandes</span></div><div class="kpi"><b>${num(pcs, 1)}</b><span>pièces / kg commandés</span></div><div class="kpi"><b>${num(R.settings.safety_margin, 1)} %</b><span>marge de sécurité</span></div></div></div>
+  ${poleIds.length ? poleIds.map(k => poleCard(k, byPole[k] || [], prep.filter(x => (x.s.pole_id || x.p.pole_id || 0) === k))).join('') : '<div class="card"><p class="muted">Aucune commande ni préparation pour ce jour.</p></div>'}`);
+  prodView.data = { byPole, prep, poleIds };
+}
+function poleIngredients(rows) {
+  const ing = {};
+  for (const [pid, qn] of rows) { const p = P(pid); if (!p) continue; const qm = withMargin(p, qn), y = +p.batch_yield || 1; for (const r of p.recipe_items) ing[r.ingredient_id] = (ing[r.ingredient_id] || 0) + qm / y * r.qty; }
+  return ing;
+}
+function poleCard(k, rows, prep) {
+  const pole = POLE(k); const ing = poleIngredients(rows);
+  rows.sort((a, b) => (P(a[0])?.sort || 0) - (P(b[0])?.sort || 0));
+  return `<div class="card pole"><h2>${h(pole?.name || 'Sans pôle')} <small>marge ${num(pole && pole.margin_pct != null ? pole.margin_pct : R.settings.safety_margin, 1)} %</small></h2>
+  ${rows.length ? `<table class="mini"><thead><tr><th>Produit</th><th class="n">Commandé</th><th class="n">À préparer</th><th class="n">Fournées</th></tr></thead><tbody>
+  ${rows.map(([pid, qn]) => { const p = P(pid), qm = withMargin(p, qn), y = +p?.batch_yield || 1; return `<tr><td>${h(p?.name || '?')}${(p?.recipe_steps || []).filter(s => s.days_before === 0).map(s => `<div class="muted" style="font-size:13px">• ${h(s.label)}</div>`).join('')}</td><td class="n">${num(qn)} ${unitLbl(p)}</td><td class="n"><b>${num(qm)} ${unitLbl(p)}</b></td><td class="n">${y > 1 ? num(qm / y, 2) : '—'}</td></tr>`; }).join('')}</tbody></table>` : '<p class="muted">Rien à cuire pour ce jour.</p>'}
+  ${Object.keys(ing).length ? `<h3>Matières premières (marge incluse)</h3><table class="mini"><tbody>${Object.entries(ing).sort((a, b) => (ING(a[0])?.name || '').localeCompare(ING(b[0])?.name || '')).map(([i, v]) => `<tr><td>${h(ING(i)?.name || '?')}</td><td class="n"><b>${fmtQty(v, ING(i)?.unit || 'g')}</b></td></tr>`).join('')}</tbody></table>` : rows.length ? '<p class="muted" style="font-size:14px">Recettes pas encore encodées : les matières premières apparaîtront ici.</p>' : ''}
+  ${prep.length ? `<h3>À lancer aujourd'hui pour les jours suivants</h3><ul>${prep.map(x => `<li><b>${h(x.s.label)}</b> — ${h(x.p.name)} (${num(withMargin(x.p, x.qn))} ${unitLbl(x.p)}) pour ${h(longDate(x.fd))}</li>`).join('')}</ul>` : ''}</div>`;
+}
+function prodText() {
+  const { byPole, prep, poleIds } = prodView.data;
+  let s = `PRODUCTION — retrait du ${longDate(pday)}\n`;
+  for (const k of poleIds) {
+    s += `\n== ${POLE(k)?.name || 'Sans pôle'} ==\n`;
+    for (const [pid, qn] of byPole[k] || []) { const p = P(pid); s += `- ${p?.name}: ${num(withMargin(p, qn))} ${unitLbl(p)} (commandé ${num(qn)})\n`; }
+    for (const [i, v] of Object.entries(poleIngredients(byPole[k] || []))) s += `  · ${ING(i)?.name}: ${fmtQty(v, ING(i)?.unit)}\n`;
+    for (const x of prep.filter(x => (x.s.pole_id || x.p.pole_id || 0) === k)) s += `  > ${x.s.label} — ${x.p.name} pour ${longDate(x.fd)}\n`;
+  }
+  return s;
+}
+function printProd() {
+  const { byPole, prep, poleIds } = prodView.data;
+  document.getElementById('print').innerHTML = poleIds.map(k => { const rows = byPole[k] || [], ing = poleIngredients(rows);
+    return `<div class="doc"><div class="head"><div><h1>${h(POLE(k)?.name || 'Sans pôle')}</h1>Retrait du ${h(longDate(pday))}</div><div>${h(R.settings.shop_name)}<br>Marge ${num(marginOf({ pole_id: k }), 1)} %</div></div>
+    <table><thead><tr><th>Produit</th><th class="n">Commandé</th><th class="n">À préparer</th><th class="n">Fournées</th><th>✓</th></tr></thead><tbody>${rows.map(([pid, qn]) => { const p = P(pid), qm = withMargin(p, qn), y = +p?.batch_yield || 1; return `<tr><td>${h(p?.name)}</td><td class="n">${num(qn)} ${unitLbl(p)}</td><td class="n"><b>${num(qm)} ${unitLbl(p)}</b></td><td class="n">${y > 1 ? num(qm / y, 2) : ''}</td><td>☐</td></tr>`; }).join('')}</tbody></table>
+    ${Object.keys(ing).length ? `<h3>Matières premières</h3><table><tbody>${Object.entries(ing).map(([i, v]) => `<tr><td>${h(ING(i)?.name)}</td><td class="n">${fmtQty(v, ING(i)?.unit)}</td><td>☐</td></tr>`).join('')}</tbody></table>` : ''}
+    ${prep.filter(x => (x.s.pole_id || x.p.pole_id || 0) === k).map(x => `<p>☐ <b>${h(x.s.label)}</b> — ${h(x.p.name)} (${num(withMargin(x.p, x.qn))} ${unitLbl(x.p)}) pour ${h(longDate(x.fd))}</p>`).join('')}</div>`; }).join('');
+  setTimeout(() => window.print(), 50);
 }
 
-/* ---------- production ---------- */
-async function prodView() {
-  [day, orders] = await Promise.all([
-    q(sb.rpc('day_info', { d: pday })),
-    q(sb.from('orders').select('id, client_id, note, updated_at, updated_by, order_items(product_id, qty)').eq('pickup_date', pday))]);
-  const prod = {}, ing = {}; let money = 0, pcs = 0;
-  for (const o of orders) for (const it of o.order_items) {
-    prod[it.product_id] = (prod[it.product_id] || 0) + it.qty; pcs += it.qty;
-    const p = P(it.product_id); if (!p) continue; money += it.qty * p.price;
-    for (const r of p.recipe_items) ing[r.ingredient_id] = (ing[r.ingredient_id] || 0) + it.qty * r.qty;
-  }
+/* ---------- commandes & bons de livraison ---------- */
+async function cmdView() {
+  await loadDay();
   const ordered = new Set(orders.map(o => o.client_id));
   const missing = R.clients.filter(c => c.active && !ordered.has(c.id));
-  shell(`<div class="card"><div class="row"><label class="f" for="pd" style="margin:0">Production du</label><input type="date" class="i" id="pd" value="${pday}" style="width:auto">
-   ${day.locked ? '<span class="pill shut">Clôturé</span>' : `<span class="pill open">Ouvert</span><span class="muted">clôture auto ${h(dlText(day.deadline))}</span>`}
-   <button class="btn sm" data-a="refresh">Actualiser</button></div>
-  <h2 style="margin-top:14px">${h(longDate(pday))}</h2>${day.closed_day ? '<p style="color:var(--warn)">Jour de fermeture selon les réglages.</p>' : ''}
-  <div class="row" style="margin-top:10px">${day.manual ? '<button class="btn" data-a="reopen">Rouvrir les commandes</button>' : day.locked ? '' : '<button class="btn wheat" data-a="close">Clôturer maintenant</button>'}
-   <button class="btn" data-a="copyrecap">Copier le récapitulatif</button></div>
-  <div class="kpis"><div class="kpi"><b>${ordered.size}</b><span>clients ont commandé</span></div><div class="kpi"><b>${pcs}</b><span>pièces à produire</span></div><div class="kpi"><b>${eur(money)}</b><span>montant estimé</span></div></div></div>
-  <div class="grid2"><div class="card"><h3 style="margin-top:0">À produire</h3><table class="mini"><thead><tr><th>Produit</th><th class="n">Quantité</th></tr></thead><tbody>
-  ${Object.keys(prod).length ? Object.entries(prod).sort((a, b) => b[1] - a[1]).map(([p, n]) => `<tr><td>${h(P(p)?.name || 'Produit supprimé')}</td><td class="n"><b>${n}</b></td></tr>`).join('') : '<tr><td colspan="2" class="muted">Aucune commande pour l\'instant.</td></tr>'}</tbody></table></div>
-  <div class="card"><h3 style="margin-top:0">Matières premières nécessaires</h3><table class="mini"><thead><tr><th>Ingrédient</th><th class="n">Total</th></tr></thead><tbody>
-  ${Object.keys(ing).length ? Object.entries(ing).sort((a, b) => (ING(a[0])?.name || '').localeCompare(ING(b[0])?.name || '')).map(([i, n]) => `<tr><td>${h(ING(i)?.name || '?')}</td><td class="n"><b>${fmtQty(n, ING(i)?.unit || 'g')}</b></td></tr>`).join('') : '<tr><td colspan="2" class="muted">—</td></tr>'}</tbody></table>
-  <p class="muted" style="font-size:13px;margin:8px 0 0">Calculé à partir des recettes (onglet « Produits &amp; recettes »).</p></div></div>
-  <div class="card"><h3 style="margin-top:0">Par client</h3>
-  ${orders.map(o => `<div class="cl"><header><span>${h(C(o.client_id)?.name || 'Client supprimé')}${o.updated_by === 'admin' ? ' <span class="muted">(saisie boulangerie)</span>' : ''}</span><button class="btn sm" data-a="as" data-c="${h(o.client_id)}">Modifier</button></header>
-   <div>${o.order_items.map(it => `<span class="nowrap">${it.qty} × ${h(P(it.product_id)?.name || '?')}</span>`).join(' · ')}</div>${o.note ? `<div class="muted">« ${h(o.note)} »</div>` : ''}</div>`).join('') || '<p class="muted">Aucune commande.</p>'}
+  orders.sort((a, b) => (C(a.client_id)?.name || '').localeCompare(C(b.client_id)?.name || ''));
+  shell(`<div class="card">${dayBar()}<div class="row" style="margin-top:10px"><button class="btn main" data-a="printall" ${orders.length ? '' : 'disabled'}>Imprimer tous les bons de livraison (${orders.length})</button></div></div>
+  <div class="card"><h3 style="margin-top:0">Commandes</h3>
+  ${orders.map(o => { const tot = o.order_items.reduce((a, it) => a + it.qty * (it.unit_price ?? priceOf(o.client_id, it.product_id)), 0); return `<div class="cl"><header><span>${h(C(o.client_id)?.name || 'Client supprimé')}${o.updated_by === 'admin' ? ' <span class="muted">(saisie boulangerie)</span>' : ''}</span><span class="nowrap">${eur(tot)} HTVA</span></header>
+   <div>${o.order_items.map(it => `<span class="nowrap">${num(it.qty)} × ${h(P(it.product_id)?.name || '?')}</span>`).join(' · ')}</div>${o.note ? `<div class="muted">« ${h(o.note)} »</div>` : ''}
+   <div class="row" style="margin-top:8px"><button class="btn sm" data-a="as" data-c="${h(o.client_id)}">Modifier</button><button class="btn sm" data-a="print1" data-o="${h(o.id)}">Bon de livraison</button></div></div>`; }).join('') || '<p class="muted">Aucune commande.</p>'}
   ${missing.length ? `<p class="muted" style="margin-bottom:6px">Pas encore commandé : ${missing.map(c => h(c.name)).join(', ')}</p><div class="row">${missing.map(c => `<button class="btn sm" data-a="as" data-c="${h(c.id)}">Saisir pour ${h(c.name)}</button>`).join('')}</div>` : ''}</div>`);
-  prodView.text = () => `PRODUCTION — ${longDate(pday)}\n\nÀ PRODUIRE\n` + Object.entries(prod).map(([p, n]) => `- ${P(p)?.name}: ${n}`).join('\n')
-    + `\n\nMATIÈRES PREMIÈRES\n` + Object.entries(ing).map(([i, n]) => `- ${ING(i)?.name}: ${fmtQty(n, ING(i)?.unit)}`).join('\n')
-    + `\n\nPAR CLIENT\n` + orders.map(o => `${C(o.client_id)?.name}: ` + o.order_items.map(it => `${it.qty} ${P(it.product_id)?.name}`).join(', ') + (o.note ? ` (« ${o.note} »)` : '')).join('\n');
+}
+function bonHtml(o) {
+  const c = C(o.client_id) || {}; let tot = 0;
+  const rows = o.order_items.map(it => { const p = P(it.product_id), pu = +(it.unit_price ?? priceOf(o.client_id, it.product_id)), t = pu * it.qty; tot += t;
+    return `<tr><td>${h(p?.name || '?')}</td><td class="n">${num(it.qty)} ${unitLbl(p)}</td><td class="n">${eur(pu)}</td><td class="n">${eur(t)}</td><td>☐</td></tr>`; }).join('');
+  return `<div class="doc"><div class="head"><div><h1>Bon de livraison</h1>Retrait du ${h(longDate(o.pickup_date))}</div>
+   <div style="text-align:right"><b>${h(R.settings.shop_name)}</b><br>${h(R.settings.contact_phone || '')}<br>${h(R.settings.contact_email || '')}</div></div>
+   <div><b>Client :</b> ${h(c.name || '')}${c.vat ? ' — TVA ' + h(c.vat) : ''}${c.address ? '<br>' + h(c.address) : ''}</div>
+   ${o.note ? `<p><b>Remarque :</b> ${h(o.note)}</p>` : ''}
+   <table><thead><tr><th>Article</th><th class="n">Quantité</th><th class="n">Prix HTVA</th><th class="n">Total HTVA</th><th>✓</th></tr></thead><tbody>${rows}</tbody>
+   <tfoot class="tot"><tr><td colspan="3" class="n">Total HTVA</td><td class="n">${eur(tot)}</td><td></td></tr><tr><td colspan="3" class="n">TVA 6 %</td><td class="n">${eur(tot * 0.06)}</td><td></td></tr><tr><td colspan="3" class="n">Total TVAC</td><td class="n">${eur(tot * 1.06)}</td><td></td></tr></tfoot></table>
+   <p style="font-size:11px">Document de préparation, ne vaut pas facture. La facture est envoyée séparément.</p>
+   <div class="sign"><span>Préparé par : ____________</span><span>Reçu par : ____________</span></div></div>`;
 }
 
-/* ---------- saisie d'une commande pour un client ---------- */
+/* ---------- saisie pour un client ---------- */
 function orderView() {
   const cl = C(asClient), o = orders.find(x => x.client_id === asClient);
-  if (!draft) draft = { items: Object.fromEntries((o?.order_items || []).map(it => [it.product_id, it.qty])), note: o?.note || '' };
+  if (!draft) draft = { items: Object.fromEntries((o?.order_items || []).map(it => [it.product_id, +it.qty])), note: o?.note || '' };
   const list = R.products.filter(p => p.active || draft.items[p.id]);
   const cats = [...new Set(list.map(p => p.category))];
-  shell(`<button class="btn sm" data-a="back">← Retour à la production</button>
-  <div class="card" style="margin-top:14px"><h2>${h(cl?.name)} — ${h(longDate(pday))}</h2><p class="muted">Saisie par la boulangerie : possible même après la clôture.</p></div>
-  ${cats.map(cat => `<div class="card"><h3 style="margin-top:0">${h(cat)}</h3>${list.filter(p => p.category === cat).map(p => `<div class="prod"><div><b>${h(p.name)}</b><small>${eur(p.price)}</small></div>
-   <div class="step"><button data-a="dec" data-p="${h(p.id)}" aria-label="Moins">−</button><input type="number" min="0" inputmode="numeric" data-q="${h(p.id)}" value="${+draft.items[p.id] || 0}" aria-label="Quantité ${h(p.name)}"><button data-a="inc" data-p="${h(p.id)}" aria-label="Plus">+</button></div></div>`).join('')}</div>`).join('')}
+  shell(`<button class="btn sm" data-a="back">← Retour</button>
+  <div class="card" style="margin-top:14px"><h2>${h(cl?.name)} — ${h(longDate(pday))}</h2><p class="muted">Saisie par la boulangerie : possible même après la clôture. Prix appliqués : ceux de ce client.</p></div>
+  ${cats.map(cat => `<div class="card"><h3 style="margin-top:0">${h(cat)}</h3>${list.filter(p => p.category === cat).map(p => { const st = p.unit === 'kg' ? 0.5 : 1; return `<div class="prod"><div><b>${h(p.name)}</b><small>${eur(priceOf(asClient, p.id))} / ${unitLbl(p)}</small></div>
+   <div class="step"><button data-a="dec" data-p="${h(p.id)}" data-s="${st}" aria-label="Moins">−</button><input type="number" min="0" step="${st}" inputmode="decimal" data-q="${h(p.id)}" value="${+draft.items[p.id] || 0}" aria-label="Quantité ${h(p.name)}"><button data-a="inc" data-p="${h(p.id)}" data-s="${st}" aria-label="Plus">+</button></div></div>`; }).join('')}</div>`).join('')}
   <div class="card"><label class="f" for="note" style="margin-top:0">Remarque</label><textarea class="i" id="note" maxlength="500">${h(draft.note)}</textarea>
   <div class="row" style="margin-top:14px"><button class="btn main" data-a="saveorder">Enregistrer</button><button class="btn" data-a="back">Annuler</button></div></div>`);
 }
 
-/* ---------- produits ---------- */
+/* ---------- demandes d'accès ---------- */
+function reqPane() {
+  const pend = R.users.filter(u => u.status === 'pending'), others = R.users.filter(u => u.status !== 'pending');
+  const opts = u => `<option value="__new">➕ Créer le client « ${h(u.company || u.email)} »</option>${R.clients.map(c => `<option value="${h(c.id)}">${h(c.name)}</option>`).join('')}`;
+  return `<div class="card"><h2>Demandes d'accès</h2><p class="muted">Quand un client crée son compte, il apparaît ici. Rattachez-le à un client existant (ses prix s'appliqueront) ou créez-en un nouveau, puis validez.</p>
+  ${pend.map(u => `<div class="cl"><header><span>${h(u.company || '(sans nom)')} <span class="muted">· ${u.kind === 'part' ? 'Particulier' : 'Professionnel'}</span></span><span class="muted">${new Date(u.created_at).toLocaleDateString('fr-BE')}</span></header>
+   <div>${h(u.contact_name)} · ${h(u.email)} · ${h(u.phone)}</div>
+   <div class="row" style="margin-top:8px"><select class="i" id="link-${h(u.user_id)}" style="width:auto;max-width:100%">${opts(u)}</select>
+   <button class="btn main sm" data-a="approve" data-u="${h(u.user_id)}">Valider</button><button class="btn sm del" data-a="refuse" data-u="${h(u.user_id)}">Refuser</button></div></div>`).join('') || '<p>Aucune demande en attente.</p>'}</div>
+  ${others.length ? `<div class="card"><h3 style="margin-top:0">Comptes traités</h3><table class="stack"><thead><tr><th>Compte</th><th>Client</th><th>Statut</th><th></th></tr></thead><tbody>
+  ${others.map(u => `<tr><td>${h(u.email)}<br><span class="muted">${h(u.company)}</span></td><td>${h(C(u.client_id)?.name || '—')}</td><td>${u.status === 'approved' ? '<span class="pill open">Validé</span>' : '<span class="pill shut">Refusé</span>'}</td>
+   <td>${u.status === 'approved' ? `<button class="btn sm del" data-a="refuse" data-u="${h(u.user_id)}">Retirer l'accès</button>` : `<button class="btn sm" data-a="repend" data-u="${h(u.user_id)}">Remettre en attente</button>`}</td></tr>`).join('')}</tbody></table></div>` : ''}`;
+}
+
+/* ---------- produits & recettes ---------- */
 function productsPane() {
   if (editP) return productEditor();
-  const cats = [...new Set(R.products.map(p => p.category))];
   return `<div class="card"><div class="row" style="justify-content:space-between"><h2>Produits</h2><button class="btn main" data-a="newp">+ Ajouter un produit</button></div>
-  <p class="muted">Touchez « Modifier » pour changer le nom, le prix, la recette, ou masquer un produit aux clients.</p>
-  ${cats.map(c => `<h3>${h(c)}</h3>${R.products.filter(p => p.category === c).map(p => `<div class="prod"><div><b>${h(p.name)}</b>${p.active ? '' : ' <span class="pill shut">masqué</span>'}<small>${eur(p.price)} · ${p.recipe_items.length} ingrédient${p.recipe_items.length > 1 ? 's' : ''}</small></div><button class="btn sm" data-a="editp" data-p="${h(p.id)}">Modifier</button></div>`).join('')}`).join('') || '<p>Aucun produit.</p>'}</div>`;
+  <p class="muted">Chaque produit appartient à un pôle. La recette se donne pour une fournée (indiquez combien de pièces ou de kg elle donne).</p>
+  ${R.poles.map(pl => { const list = R.products.filter(p => p.pole_id === pl.id); return list.length ? `<h3>${h(pl.name)}</h3>${list.map(prodRow).join('')}` : ''; }).join('')}
+  ${R.products.some(p => !p.pole_id) ? `<h3>Sans pôle</h3>${R.products.filter(p => !p.pole_id).map(prodRow).join('')}` : ''}</div>`;
 }
+const prodRow = p => `<div class="prod"><div><b>${h(p.name)}</b>${p.active ? '' : ' <span class="pill shut">masqué</span>'}<small>${h(p.category)} · ${eur(p.price)} HTVA / ${unitLbl(p)} · ${p.recipe_items.length ? p.recipe_items.length + ' ingrédients' : '<span style="color:var(--warn)">recette à encoder</span>'}</small></div><button class="btn sm" data-a="editp" data-p="${h(p.id)}">Modifier</button></div>`;
 function productEditor() {
   const p = editP;
   return `<div class="card"><h2>${p.id ? 'Modifier : ' + h(p.name) : 'Nouveau produit'}</h2>
   <div class="grid2"><div><label class="f" for="pn">Nom</label><input class="i" id="pn" value="${h(p.name)}"></div>
   <div><label class="f" for="pc">Catégorie</label><input class="i" id="pc" value="${h(p.category)}" list="cats"><datalist id="cats">${[...new Set(R.products.map(x => x.category))].map(c => `<option value="${h(c)}">`).join('')}</datalist></div>
-  <div><label class="f" for="pp">Prix (€ / pièce)</label><input class="i" id="pp" type="number" step="0.01" min="0" value="${h(p.price)}"></div>
+  <div><label class="f" for="ppo">Pôle</label><select class="i" id="ppo"><option value="">—</option>${R.poles.map(pl => `<option value="${pl.id}" ${pl.id === p.pole_id ? 'selected' : ''}>${h(pl.name)}</option>`).join('')}</select></div>
+  <div><label class="f" for="pu">Vendu à</label><select class="i" id="pu"><option value="pièce" ${p.unit !== 'kg' ? 'selected' : ''}>la pièce</option><option value="kg" ${p.unit === 'kg' ? 'selected' : ''}>au kg</option></select></div>
+  <div><label class="f" for="pp">Prix de base HTVA (€)</label><input class="i" id="pp" type="number" step="0.01" min="0" value="${h(p.price)}"></div>
   <div><label class="f" for="ps">Ordre d'affichage</label><input class="i" id="ps" type="number" value="${h(p.sort)}"></div>
-  <div><label class="f" for="pa">Visible par les clients</label><select class="i" id="pa"><option value="1" ${p.active ? 'selected' : ''}>Oui</option><option value="0" ${p.active ? '' : 'selected'}>Non (masqué)</option></select></div></div>
-  <h3>Recette pour 1 pièce</h3><table class="mini"><thead><tr><th>Ingrédient</th><th class="n">Quantité</th><th></th></tr></thead><tbody>
+  <div><label class="f" for="pa">Visible par les clients</label><select class="i" id="pa"><option value="1" ${p.active ? 'selected' : ''}>Oui</option><option value="0" ${p.active ? '' : 'selected'}>Non (masqué)</option></select></div>
+  <div><label class="f" for="py">Une fournée donne</label><input class="i" id="py" type="number" step="any" min="0.001" value="${h(p.batch_yield)}"></div></div>
+  <h3>Recette pour une fournée</h3><table class="mini"><thead><tr><th>Ingrédient</th><th class="n">Quantité</th><th></th></tr></thead><tbody>
   ${p.recipe_items.map((r, k) => `<tr><td><select class="i" data-ri="${k}">${R.ingredients.map(i => `<option value="${h(i.id)}" ${i.id === r.ingredient_id ? 'selected' : ''}>${h(i.name)} (${h(i.unit)})</option>`).join('')}</select></td>
    <td class="n"><input class="i" type="number" step="any" min="0" data-rq="${k}" value="${h(r.qty)}" style="width:110px"></td><td><button class="btn sm del" data-a="delr" data-k="${k}" aria-label="Retirer">✕</button></td></tr>`).join('')}</tbody></table>
   ${R.ingredients.length ? '<button class="btn sm" data-a="addr" style="margin-top:10px">+ Ajouter un ingrédient</button>' : '<p class="muted">Créez d\'abord des ingrédients dans l\'onglet « Ingrédients ».</p>'}
+  <h3>Étapes à prévoir</h3><p class="muted" style="font-size:14px">Ex. : « Rafraîchir le levain », 2 jours avant. Elles apparaissent sur la feuille de production du bon jour.</p>
+  <table class="mini"><tbody>${p.recipe_steps.map((s, k) => `<tr><td><input class="i" data-sl="${k}" value="${h(s.label)}" placeholder="Étape"></td>
+   <td><select class="i" data-sd="${k}">${[0, 1, 2, 3, 4].map(d => `<option value="${d}" ${+s.days_before === d ? 'selected' : ''}>${d === 0 ? 'le jour même' : d === 1 ? 'la veille' : d + ' jours avant'}</option>`).join('')}</select></td>
+   <td><button class="btn sm del" data-a="dels" data-k="${k}" aria-label="Retirer">✕</button></td></tr>`).join('')}</tbody></table>
+  <button class="btn sm" data-a="adds" style="margin-top:10px">+ Ajouter une étape</button>
   <div class="row" style="margin-top:22px"><button class="btn main" data-a="savep">Enregistrer</button><button class="btn" data-a="cancelp">Annuler</button>${p.id ? '<button class="btn del" data-a="delp">Supprimer le produit</button>' : ''}</div></div>`;
 }
 function readEditor() {
   const v = id => document.getElementById(id)?.value;
-  Object.assign(editP, { name: (v('pn') ?? editP.name).trim(), category: (v('pc') || 'Autres').trim(), price: +v('pp') || 0, sort: +v('ps') || 0, active: v('pa') !== '0' });
+  Object.assign(editP, { name: (v('pn') ?? editP.name).trim(), category: (v('pc') || 'Autres').trim(), pole_id: v('ppo') ? +v('ppo') : null, unit: v('pu') || 'pièce', price: +v('pp') || 0, sort: +v('ps') || 0, active: v('pa') !== '0', batch_yield: +v('py') || 1 });
   app.querySelectorAll('[data-ri]').forEach(s => editP.recipe_items[+s.dataset.ri].ingredient_id = s.value);
   app.querySelectorAll('[data-rq]').forEach(s => editP.recipe_items[+s.dataset.rq].qty = +s.value || 0);
+  app.querySelectorAll('[data-sl]').forEach(s => editP.recipe_steps[+s.dataset.sl].label = s.value);
+  app.querySelectorAll('[data-sd]').forEach(s => editP.recipe_steps[+s.dataset.sd].days_before = +s.value);
 }
 async function saveProduct() {
   readEditor(); const p = editP;
   if (!p.name) return toast('Donnez un nom au produit');
   const ids = p.recipe_items.map(r => r.ingredient_id);
   if (new Set(ids).size !== ids.length) return toast('Un ingrédient apparaît deux fois dans la recette');
-  const row = { name: p.name, category: p.category, price: p.price, sort: p.sort, active: p.active };
+  const row = { name: p.name, category: p.category, pole_id: p.pole_id, unit: p.unit, price: p.price, sort: p.sort, active: p.active, batch_yield: p.batch_yield };
   const saved = p.id ? await q(sb.from('products').update(row).eq('id', p.id).select().single()) : await q(sb.from('products').insert(row).select().single());
   await q(sb.from('recipe_items').delete().eq('product_id', saved.id));
   if (p.recipe_items.length) await q(sb.from('recipe_items').insert(p.recipe_items.map(r => ({ product_id: saved.id, ingredient_id: r.ingredient_id, qty: r.qty }))));
+  await q(sb.from('recipe_steps').delete().eq('product_id', saved.id));
+  const steps = p.recipe_steps.filter(s => s.label.trim());
+  if (steps.length) await q(sb.from('recipe_steps').insert(steps.map((s, i) => ({ product_id: saved.id, step_no: i + 1, label: s.label.trim(), days_before: s.days_before || 0 }))));
   editP = null; await loadRef(); render(); toast('Produit enregistré');
 }
 
-/* ---------- ingrédients / clients / réglages ---------- */
+/* ---------- ingrédients ---------- */
 function ingPane() {
-  return `<div class="card"><h2>Ingrédients</h2><p class="muted">Les matières premières utilisées dans les recettes. Unités : g, ml ou pièce (affichées en kg / l dans les totaux). Les changements sont enregistrés aussitôt.</p>
+  return `<div class="card"><h2>Ingrédients</h2><p class="muted">Matières premières utilisées dans les recettes : g, ml ou pièce (affichées en kg / l dans les totaux). Enregistré aussitôt.</p>
   <table class="stack"><thead><tr><th>Nom</th><th>Unité</th><th></th></tr></thead><tbody>
   ${R.ingredients.map(i => `<tr><td><input class="i" data-ing="${h(i.id)}" data-k="name" value="${h(i.name)}"></td><td><select class="i" data-ing="${h(i.id)}" data-k="unit">${['g', 'ml', 'pièce'].map(u => `<option ${u === i.unit ? 'selected' : ''}>${u}</option>`).join('')}</select></td>
-  <td><button class="btn sm del" data-a="deling" data-i="${h(i.id)}">Supprimer</button></td></tr>`).join('')}</tbody></table>
+  <td><button class="btn sm del" data-a="deling" data-i="${h(i.id)}">Supprimer</button></td></tr>`).join('') || '<tr><td colspan="3" class="muted">Aucun ingrédient pour l\'instant.</td></tr>'}</tbody></table>
   <button class="btn main" data-a="newing" style="margin-top:14px">+ Ajouter un ingrédient</button></div>`;
 }
+
+/* ---------- clients & prix ---------- */
 function clientsPane() {
-  return `<div class="card"><h2>Clients</h2><p class="muted">Chaque client se connecte avec son code, ou directement avec son lien personnel (à lui envoyer par SMS ou mail). Désactiver un client bloque sa connexion sans effacer ses commandes. Changements enregistrés aussitôt.</p>
-  <table class="stack"><thead><tr><th>Nom</th><th>Type</th><th>Code</th><th>Actif</th><th>Lien personnel</th></tr></thead><tbody>
+  return `<div class="card"><h2>Clients</h2><p class="muted">Code et lien personnel : accès sans compte. Les clients peuvent aussi créer un compte (onglet Demandes). « Prix » : tarifs propres à ce client (sinon, prix de base du produit).</p>
+  <table class="stack"><thead><tr><th>Nom</th><th>Type</th><th>Code</th><th>Actif</th><th></th></tr></thead><tbody>
   ${R.clients.map(c => `<tr><td><input class="i" data-cl="${h(c.id)}" data-k="name" value="${h(c.name)}"></td>
-  <td><select class="i" data-cl="${h(c.id)}" data-k="kind"><option value="pro" ${c.kind === 'pro' ? 'selected' : ''}>Professionnel</option><option value="part" ${c.kind === 'part' ? 'selected' : ''}>Particulier</option></select></td>
+  <td><select class="i" data-cl="${h(c.id)}" data-k="kind"><option value="pro" ${c.kind === 'pro' ? 'selected' : ''}>Pro</option><option value="part" ${c.kind === 'part' ? 'selected' : ''}>Particulier</option></select></td>
   <td><input class="i" data-cl="${h(c.id)}" data-k="code" value="${h(c.code)}"></td>
   <td><select class="i" data-cl="${h(c.id)}" data-k="active"><option value="1" ${c.active ? 'selected' : ''}>Oui</option><option value="0" ${c.active ? '' : 'selected'}>Non</option></select></td>
-  <td><button class="btn sm" data-a="copylink" data-c="${h(c.id)}">Copier le lien</button></td></tr>`).join('')}</tbody></table>
+  <td><div class="row" style="gap:6px"><button class="btn sm" data-a="prices" data-c="${h(c.id)}">Prix (${c.client_prices.length})</button><button class="btn sm" data-a="copylink" data-c="${h(c.id)}">Lien</button></div></td></tr>
+  ${openPrices === c.id ? `<tr><td colspan="5">${pricesPanel(c)}</td></tr>` : ''}`).join('')}</tbody></table>
   <button class="btn main" data-a="newcl" style="margin-top:14px">+ Ajouter un client</button></div>`;
 }
+function pricesPanel(c) {
+  const has = new Set(c.client_prices.map(x => x.product_id));
+  return `<div class="cl"><b>Prix spécifiques — ${h(c.name)}</b>
+  <table class="mini"><tbody>${c.client_prices.map(x => `<tr><td>${h(P(x.product_id)?.name || '?')}<br><span class="muted" style="font-size:13px">base ${eur(P(x.product_id)?.price)}</span></td>
+   <td class="n"><input class="i" type="number" step="0.01" min="0" style="width:110px" data-cp="${h(x.product_id)}" data-c="${h(c.id)}" value="${h(x.price)}"></td><td><button class="btn sm del" data-a="delcp" data-c="${h(c.id)}" data-p="${h(x.product_id)}" aria-label="Retirer">✕</button></td></tr>`).join('') || '<tr><td class="muted">Aucun : ce client paie les prix de base.</td></tr>'}</tbody></table>
+  <div class="row" style="margin-top:8px"><select class="i" id="cpnew" style="width:auto;max-width:100%">${R.products.filter(p => !has.has(p.id)).map(p => `<option value="${h(p.id)}">${h(p.name)} (${eur(p.price)})</option>`).join('')}</select>
+  <button class="btn sm" data-a="addcp" data-c="${h(c.id)}">+ Ajouter un prix</button></div></div>`;
+}
+
+/* ---------- réglages ---------- */
 function settingsPane() {
   const s = R.settings;
   return `<div class="card"><h2>Réglages</h2><p class="muted">Enregistrés aussitôt.</p><div class="grid2">
   <div><label class="f" for="sn">Nom de la boulangerie</label><input class="i" id="sn" data-s="shop_name" value="${h(s.shop_name)}"></div>
-  <div><label class="f" for="sc">Heure limite (la veille du retrait)</label><input class="i" id="sc" type="time" data-s="cutoff" value="${h(String(s.cutoff).slice(0, 5))}"></div>
-  <div style="grid-column:1/-1"><label class="f" for="si">Information de retrait (visible par les clients)</label><input class="i" id="si" data-s="pickup_info" value="${h(s.pickup_info)}"></div></div>
-  <label class="f">Jours de fermeture (pas de retrait ces jours-là)</label><div class="row">${[1, 2, 3, 4, 5, 6, 0].map(d => `<label class="row" style="gap:6px"><input type="checkbox" data-day="${d}" ${s.closed_days.includes(d) ? 'checked' : ''} style="width:22px;height:22px">${DAYS[d]}</label>`).join('')}</div></div>
-  <div class="card"><h3 style="margin-top:0">Adresse du site pour les clients</h3><p class="link">${h(siteUrl())}</p></div>`;
+  <div><label class="f" for="sm">Marge de sécurité de production (%)</label><input class="i" id="sm" type="number" step="0.5" min="0" max="50" data-s="safety_margin" value="${h(s.safety_margin)}"></div>
+  <div><label class="f" for="sp">Téléphone (sur les bons)</label><input class="i" id="sp" data-s="contact_phone" value="${h(s.contact_phone)}"></div>
+  <div><label class="f" for="se">E-mail (sur les bons)</label><input class="i" id="se" data-s="contact_email" value="${h(s.contact_email)}"></div>
+  <div style="grid-column:1/-1"><label class="f" for="si">Information de retrait (visible par les clients)</label><input class="i" id="si" data-s="pickup_info" value="${h(s.pickup_info)}"></div></div></div>
+  <div class="card"><h3 style="margin-top:0">Jours de retrait et heures limites</h3><table class="stack"><thead><tr><th>Jour de retrait</th><th>Actif</th><th>Commander au plus tard</th><th>à</th></tr></thead><tbody>
+  ${[1, 2, 3, 4, 5, 6, 0].map(d => { const x = R.ddays.find(y => y.dow === d) || { dow: d, active: false, cutoff_days_before: 2, cutoff_time: '18:00' }; return `<tr><td><b>${DAYS[d]}</b></td>
+   <td><input type="checkbox" data-dd="${d}" data-k="active" ${x.active ? 'checked' : ''} style="width:22px;height:22px" aria-label="Actif ${DAYS[d]}"></td>
+   <td><select class="i" data-dd="${d}" data-k="cutoff_days_before">${[0, 1, 2, 3, 4].map(n => `<option value="${n}" ${+x.cutoff_days_before === n ? 'selected' : ''}>${n === 0 ? 'le jour même' : n === 1 ? 'la veille' : n + ' jours avant'} (${DAYS[(d - n + 7) % 7]})</option>`).join('')}</select></td>
+   <td><input class="i" type="time" data-dd="${d}" data-k="cutoff_time" value="${h(String(x.cutoff_time).slice(0, 5))}" style="width:auto"></td></tr>`; }).join('')}</tbody></table></div>
+  <div class="card"><h3 style="margin-top:0">Marge par pôle</h3><p class="muted" style="font-size:14px">Laissez vide pour utiliser la marge générale.</p>
+  <table class="stack"><tbody>${R.poles.map(pl => `<tr><td><input class="i" data-pole="${pl.id}" data-k="name" value="${h(pl.name)}"></td><td><input class="i" type="number" step="0.5" min="0" placeholder="${h(s.safety_margin)}" data-pole="${pl.id}" data-k="margin_pct" value="${pl.margin_pct ?? ''}" style="width:110px"> %</td></tr>`).join('')}</tbody></table></div>
+  <div class="card"><h3 style="margin-top:0">Inscription des clients</h3><div class="grid2">
+   <div><b>Professionnels</b><div class="qrbox" id="qrpro"></div><p class="lnk">${h(siteUrl())}?type=pro</p><button class="btn sm" data-a="copyurl" data-u="${h(siteUrl())}?type=pro">Copier le lien</button></div>
+   <div><b>Particuliers</b> (QR à afficher en magasin)<div class="qrbox" id="qrpart"></div><p class="lnk">${h(siteUrl())}?type=part</p><button class="btn sm" data-a="copyurl" data-u="${h(siteUrl())}?type=part">Copier le lien</button> <button class="btn sm" data-a="printqr">Imprimer l'affiche</button></div></div></div>`;
 }
+function qrSvg(text) { const qr = qrcode(0, 'M'); qr.addData(text); qr.make(); return qr.createSvgTag({ cellSize: 6, margin: 2, scalable: true }); }
+function drawQr() { try { document.getElementById('qrpro').innerHTML = qrSvg(siteUrl() + '?type=pro'); document.getElementById('qrpart').innerHTML = qrSvg(siteUrl() + '?type=part'); } catch (e) { console.error(e); } }
 const newCode = () => { const a = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; const r = crypto.getRandomValues(new Uint8Array(8)); return [...r].map(x => a[x % a.length]).join(''); };
 
 /* ---------- événements ---------- */
@@ -195,41 +349,54 @@ document.addEventListener('click', async e => {
   const b = e.target.closest('[data-a]'); if (!b) return; const a = b.dataset.a;
   try {
     if (a === 'logout') { await sb.auth.signOut(); R = null; return loginView(); }
-    if (a === 'tab') { tab = b.dataset.t; editP = null; return render(); }
+    if (a === 'tab') { tab = b.dataset.t; editP = null; openPrices = null; return render(); }
     if (a === 'refresh') { await loadRef(); return render(); }
     if (a === 'close') { await q(sb.from('closures').insert({ pickup_date: pday })); toast('Commandes clôturées'); return render(); }
     if (a === 'reopen') { await q(sb.from('closures').delete().eq('pickup_date', pday)); toast('Clôture manuelle retirée'); return render(); }
-    if (a === 'copyrecap') { try { await navigator.clipboard.writeText(prodView.text()); toast('Récapitulatif copié'); } catch (err) { toast('Copie refusée par le navigateur'); } return; }
+    if (a === 'copyrecap') { try { await navigator.clipboard.writeText(prodText()); toast('Récapitulatif copié'); } catch (err) { toast('Copie refusée par le navigateur'); } return; }
+    if (a === 'printprod') return printProd();
+    if (a === 'print1') { document.getElementById('print').innerHTML = bonHtml(orders.find(o => o.id === b.dataset.o)); return setTimeout(() => window.print(), 50); }
+    if (a === 'printall') { document.getElementById('print').innerHTML = orders.map(bonHtml).join(''); return setTimeout(() => window.print(), 50); }
+    if (a === 'printqr') { document.getElementById('print').innerHTML = `<div class="doc" style="text-align:center"><h1 style="font-size:40px">Commandez en ligne</h1><p style="font-size:20px">${h(R.settings.shop_name)}</p><div style="width:110mm;margin:10mm auto">${qrSvg(siteUrl() + '?type=part')}</div><p style="font-size:18px">Scannez, créez votre compte, et retirez votre commande au magasin.</p></div>`; return setTimeout(() => window.print(), 50); }
     if (a === 'as') { asClient = b.dataset.c; draft = null; return render(); }
     if (a === 'back') { asClient = null; draft = null; return render(); }
-    if (a === 'inc' || a === 'dec') { const p = b.dataset.p, v = Math.max(0, (+draft.items[p] || 0) + (a === 'inc' ? 1 : -1)); draft.items[p] = v; app.querySelector(`[data-q="${CSS.escape(p)}"]`).value = v; return; }
+    if (a === 'inc' || a === 'dec') { const p = b.dataset.p, v = Math.max(0, Math.round(((+draft.items[p] || 0) + (a === 'inc' ? 1 : -1) * (+b.dataset.s || 1)) * 1000) / 1000); draft.items[p] = v; app.querySelector(`[data-q="${CSS.escape(p)}"]`).value = v; return; }
     if (a === 'saveorder') {
       const items = Object.fromEntries(Object.entries(draft.items).filter(([, n]) => n > 0).map(([p, n]) => [p, String(n)]));
       await q(sb.rpc('admin_save_order', { p_client: asClient, p_date: pday, p_items: items, p_note: draft.note }));
       asClient = null; draft = null; toast('Commande enregistrée'); return render();
     }
-    if (a === 'newp') { editP = { id: null, name: '', category: R.products[0]?.category || 'Pains', price: 0, sort: 0, active: true, recipe_items: [] }; return render(); }
-    if (a === 'editp') { editP = JSON.parse(JSON.stringify(P(b.dataset.p))); return render(); }
+    if (a === 'approve') {
+      const u = R.users.find(x => x.user_id === b.dataset.u), sel = document.getElementById('link-' + u.user_id).value;
+      let cid = sel;
+      if (sel === '__new') cid = (await q(sb.from('clients').insert({ name: u.company || u.email, kind: u.kind, code: newCode(), note: [u.contact_name, u.phone, u.email].filter(Boolean).join(' · ') }).select().single())).id;
+      await q(sb.from('client_users').update({ status: 'approved', client_id: cid }).eq('user_id', u.user_id));
+      await loadRef(); render(); return toast('Compte validé : le client peut commander');
+    }
+    if (a === 'refuse') { if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Confirmer ?'; return; } await q(sb.from('client_users').update({ status: 'refused' }).eq('user_id', b.dataset.u)); await loadRef(); return render(); }
+    if (a === 'repend') { await q(sb.from('client_users').update({ status: 'pending' }).eq('user_id', b.dataset.u)); await loadRef(); return render(); }
+    if (a === 'newp') { editP = { id: null, name: '', category: R.products[0]?.category || 'Pains', pole_id: R.poles[0]?.id || null, unit: 'pièce', price: 0, sort: 0, active: true, batch_yield: 1, recipe_items: [], recipe_steps: [] }; return render(); }
+    if (a === 'editp') { editP = JSON.parse(JSON.stringify(R.products.find(p => p.id === b.dataset.p))); editP.recipe_steps.sort((x, y) => x.step_no - y.step_no); return render(); }
     if (a === 'addr') { readEditor(); const used = new Set(editP.recipe_items.map(r => r.ingredient_id)); const free = R.ingredients.find(i => !used.has(i.id)); if (!free) return toast('Tous les ingrédients sont déjà dans la recette'); editP.recipe_items.push({ ingredient_id: free.id, qty: 0 }); return render(); }
     if (a === 'delr') { readEditor(); editP.recipe_items.splice(+b.dataset.k, 1); return render(); }
+    if (a === 'adds') { readEditor(); editP.recipe_steps.push({ label: '', days_before: 1 }); return render(); }
+    if (a === 'dels') { readEditor(); editP.recipe_steps.splice(+b.dataset.k, 1); return render(); }
     if (a === 'cancelp') { editP = null; return render(); }
     if (a === 'savep') return await saveProduct();
-    if (a === 'delp') {
-      if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Confirmer la suppression ?'; return; }
-      await q(sb.from('products').delete().eq('id', editP.id)); editP = null; await loadRef(); render(); return toast('Produit supprimé');
-    }
+    if (a === 'delp') { if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Confirmer la suppression ?'; return; } await q(sb.from('products').delete().eq('id', editP.id)); editP = null; await loadRef(); render(); return toast('Produit supprimé'); }
     if (a === 'newing') { await q(sb.from('ingredients').insert({ name: 'Nouvel ingrédient', unit: 'g' })); await loadRef(); return render(); }
-    if (a === 'deling') {
-      if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Confirmer ?'; return; }
-      await q(sb.from('ingredients').delete().eq('id', b.dataset.i)); await loadRef(); return render();
-    }
+    if (a === 'deling') { if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Confirmer ?'; return; } await q(sb.from('ingredients').delete().eq('id', b.dataset.i)); await loadRef(); return render(); }
     if (a === 'newcl') { await q(sb.from('clients').insert({ name: 'Nouveau client', kind: 'pro', code: newCode() })); await loadRef(); render(); return toast('Client ajouté : changez son nom'); }
-    if (a === 'copylink') { const c = C(b.dataset.c); try { await navigator.clipboard.writeText(`${siteUrl()}#c=${encodeURIComponent(c.code)}`); toast('Lien copié'); } catch (err) { toast('Copie refusée'); } return; }
+    if (a === 'prices') { openPrices = openPrices === b.dataset.c ? null : b.dataset.c; return render(); }
+    if (a === 'addcp') { const pid = document.getElementById('cpnew')?.value; if (!pid) return; await q(sb.from('client_prices').insert({ client_id: b.dataset.c, product_id: pid, price: P(pid).price })); await loadRef(); return render(); }
+    if (a === 'delcp') { await q(sb.from('client_prices').delete().eq('client_id', b.dataset.c).eq('product_id', b.dataset.p)); await loadRef(); return render(); }
+    if (a === 'copylink') { const c = C(b.dataset.c); try { await navigator.clipboard.writeText(`${siteUrl()}#c=${encodeURIComponent(c.code)}`); toast('Lien personnel copié'); } catch (err) { toast('Copie refusée'); } return; }
+    if (a === 'copyurl') { try { await navigator.clipboard.writeText(b.dataset.u); toast('Lien copié'); } catch (err) { toast('Copie refusée'); } return; }
   } catch (err) { console.error(err); }
 });
 document.addEventListener('input', e => {
   const t = e.target;
-  if (asClient && t.dataset.q !== undefined) draft.items[t.dataset.q] = Math.max(0, Math.floor(+t.value || 0));
+  if (asClient && t.dataset.q !== undefined) draft.items[t.dataset.q] = Math.max(0, +String(t.value).replace(',', '.') || 0);
   if (asClient && t.id === 'note') draft.note = t.value;
 });
 document.addEventListener('change', async e => {
@@ -242,16 +409,15 @@ document.addEventListener('change', async e => {
       if (k === 'code' && v.length < 6) { toast('Code trop court (6 caractères minimum)'); return render(); }
       await q(sb.from('clients').update({ [k]: v }).eq('id', t.dataset.cl)); await loadRef(); return toast('Enregistré');
     }
-    if (t.dataset.s) { await q(sb.from('settings').update({ [t.dataset.s]: t.value }).eq('id', 1)); await loadRef(); if (t.dataset.s === 'shop_name') render(); return toast('Enregistré'); }
-    if (t.dataset.day !== undefined) {
-      const d = +t.dataset.day, s = R.settings.closed_days.filter(x => x !== d); if (t.checked) s.push(d);
-      await q(sb.from('settings').update({ closed_days: s }).eq('id', 1)); await loadRef(); return toast('Enregistré');
-    }
+    if (t.dataset.cp) { await q(sb.from('client_prices').update({ price: +t.value || 0 }).eq('client_id', t.dataset.c).eq('product_id', t.dataset.cp)); await loadRef(); return toast('Prix enregistré'); }
+    if (t.dataset.s) { const v = t.dataset.s === 'safety_margin' ? (+t.value || 0) : t.value; await q(sb.from('settings').update({ [t.dataset.s]: v }).eq('id', 1)); await loadRef(); if (t.dataset.s === 'shop_name') render(); return toast('Enregistré'); }
+    if (t.dataset.dd !== undefined) { const k = t.dataset.k, v = k === 'active' ? t.checked : k === 'cutoff_days_before' ? +t.value : t.value; await q(sb.from('delivery_days').upsert({ dow: +t.dataset.dd, [k]: v })); await loadRef(); render(); return toast('Enregistré'); }
+    if (t.dataset.pole) { const k = t.dataset.k, v = k === 'margin_pct' ? (t.value === '' ? null : +t.value) : t.value; await q(sb.from('poles').update({ [k]: v }).eq('id', +t.dataset.pole)); await loadRef(); return toast('Enregistré'); }
   } catch (err) { console.error(err); await loadRef().catch(() => {}); render(); }
 });
-setInterval(() => { if (R && tab === 'prod' && !asClient && document.visibilityState === 'visible') render(); }, 120000);
+setInterval(() => { if (R && (tab === 'prod' || tab === 'cmd') && !asClient && document.visibilityState === 'visible') render(); }, 180000);
 
-if (!B.ready) app.innerHTML = '<div class="band"><div class="card"><h2>Site en préparation</h2><p>La connexion à la base n\'est pas encore configurée (assets/config.js).</p></div></div>';
+if (!B.ready) app.innerHTML = '<div class="band"><div class="card"><h2>Site en préparation</h2></div></div>';
 else start();
 }
 </script>

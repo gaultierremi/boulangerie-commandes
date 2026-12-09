@@ -31,6 +31,11 @@
     QUANTITE_INVALIDE: 'Une quantité n\'est pas valable.',
     PRODUIT_INVALIDE: 'Un produit n\'est plus disponible. Rechargez la page.',
     ACCES_REFUSE: 'Accès refusé.',
+    'Invalid login credentials': 'E-mail ou mot de passe incorrect.',
+    'User already registered': 'Un compte existe déjà avec cette adresse. Connectez-vous.',
+    'Password should be at least': 'Le mot de passe doit faire au moins 6 caractères.',
+    'Signups not allowed': 'Les inscriptions sont fermées pour le moment.',
+    'Email not confirmed': 'Adresse e-mail pas encore confirmée.',
     '23503': 'Impossible : cet élément est utilisé ailleurs (commande ou recette). Masquez-le plutôt.',
     '23505': 'Ce code ou ce nom existe déjà.'
   };
@@ -51,5 +56,7 @@
     set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} },
     del: k => { try { localStorage.removeItem(k); } catch (e) {} }
   };
-  window.B = { sb, ready, h, pad, ymd, parse, longDate, dlText, eur, left, fmtQty, errText, toast, store };
+  const num = (n, d = 3) => (+n || 0).toLocaleString('fr-BE', { maximumFractionDigits: d });
+  const shortDate = ds => parse(ds).toLocaleDateString('fr-BE', { weekday: 'short', day: 'numeric', month: 'short' });
+  window.B = { sb, ready, h, pad, ymd, parse, longDate, shortDate, dlText, eur, left, fmtQty, errText, toast, store, num };
 })();
