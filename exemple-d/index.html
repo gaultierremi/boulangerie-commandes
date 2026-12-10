@@ -57,7 +57,7 @@ html{scroll-behavior:smooth}
 <div id="breads" style="display: flex; flex-wrap: wrap; gap: 12px"></div>
 </div>
 <div id="card" class="pop" style="flex: 1 1 400px; min-width: 0; background: #22201C; color: #F4ECDD; border-radius: 28px; padding: 28px; display: flex; flex-direction: column; gap: 16px">
-<div data-picture-slot style="width: 100%; aspect-ratio: 4 / 3; border-radius: 18px; background: #3A362F; display: flex; align-items: center; justify-content: center; color: #A89D8A">Photo du pain sélectionné</div>
+<img id="photo" src="../assets/photos/miche_grignee.jpg" alt="Pain" loading="lazy" style="width: 100%; aspect-ratio: 4 / 3; border-radius: 18px;      object-fit: cover; display: block; box-sizing: border-box;">
 <p style="margin: 0; font-size: 13px; text-transform: uppercase; letter-spacing: .14em; color: #E9C46A"><span id="cat">Pain spécial</span></p>
 <h3 style="margin: 0; font-weight: 800; font-size: 40px; line-height: 1"><span id="nom">Grizzzli</span></h3>
 <p style="margin: 0; color: #CFC5B3">Ses farines, ses graines et l'histoire de son nom : bientôt ici. En attendant, demandez au comptoir !</p>
@@ -66,7 +66,7 @@ html{scroll-behavior:smooth}
 </section>
 
 <section style="max-width: 1200px; margin: 0 auto; padding: 80px 32px; display: flex; flex-wrap: wrap; gap: 48px; align-items: center">
-<div data-picture-slot style="flex: 1 1 420px; aspect-ratio: 1 / 1; border-radius: 50%; background: #3A362F; display: flex; align-items: center; justify-content: center; color: #A89D8A">Portrait : Sarah &amp; Kevon</div>
+<img src="../assets/photos/boulanger.jpg" alt="Au fournil" loading="lazy" style="flex: 1 1 420px; aspect-ratio: 1 / 1; border-radius: 50%;      object-fit: cover; display: block; box-sizing: border-box; object-position: 50% 20%;">
 <div style="flex: 1 1 460px; min-width: 0">
 <h2 style="margin: 0 0 16px; font-weight: 800; font-size: 48px; line-height: 1.05">Un fournil chiné, un jardin, un quartier.</h2>
 <p style="margin: 0 0 14px; color: #CFC5B3">Sarah et Kevon faisaient leur pain chez eux depuis des années. Ils ont monté le fournil de la rue Lamarck avec des matériaux de récup.</p>
@@ -101,8 +101,8 @@ var breads=[['Juste Leblanc','Pain au levain'],['Grizzzli','Pain spécial'],['Wh
 var days=['Mardi','Mercredi','Jeudi','Vendredi','Samedi'];
 var bOn='background:#22201C;color:#E9C46A;border:2px solid #22201C',bOff='background:transparent;color:#22201C;border:2px solid #22201C';
 var dOn='background:#E9C46A;color:#22201C;border:1px solid #E9C46A',dOff='background:transparent;color:#F4ECDD;border:1px solid #4A453D';
-var bw=document.getElementById('breads'),dw=document.getElementById('days'),card=document.getElementById('card');
-function drawB(sel){bw.innerHTML='';breads.forEach(function(b){var e=document.createElement('button');e.textContent=b[0];e.style.cssText='border-radius:999px;padding:12px 20px;font-weight:600;font-size:18px;min-height:44px;'+(b[0]===sel?bOn:bOff);e.onclick=function(){drawB(b[0]);document.getElementById('cat').textContent=b[1];document.getElementById('nom').textContent=b[0];card.classList.remove('pop');void card.offsetWidth;card.classList.add('pop')};bw.appendChild(e)})}
+var pics=['miche_grignee','pain_tranche','baguettes_tas','miche_planche','brioches','patons'];var bw=document.getElementById('breads'),dw=document.getElementById('days'),card=document.getElementById('card');
+function drawB(sel){bw.innerHTML='';breads.forEach(function(b){var e=document.createElement('button');e.textContent=b[0];e.style.cssText='border-radius:999px;padding:12px 20px;font-weight:600;font-size:18px;min-height:44px;'+(b[0]===sel?bOn:bOff);e.onclick=function(){drawB(b[0]);document.getElementById('cat').textContent=b[1];document.getElementById('nom').textContent=b[0];document.getElementById('photo').src='../assets/photos/'+pics[breads.indexOf(b)%pics.length]+'.jpg';card.classList.remove('pop');void card.offsetWidth;card.classList.add('pop')};bw.appendChild(e)})}
 function drawD(sel){dw.innerHTML='';days.forEach(function(d){var e=document.createElement('button');e.textContent=d;e.style.cssText='border-radius:10px;padding:10px 14px;min-height:44px;font-weight:600;'+(d===sel?dOn:dOff);e.onclick=function(){drawD(d);document.getElementById('jour').textContent=d};dw.appendChild(e)})}
 drawB('Grizzzli');drawD('Mardi');
 })();
