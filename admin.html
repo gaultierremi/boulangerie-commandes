@@ -84,7 +84,8 @@ async function loadRef() {
     q(sb.from('clients').select('*, client_prices(product_id, price)').order('name')),
     q(sb.from('delivery_days').select('*').order('dow')),
     q(sb.from('client_users').select('*').order('created_at', { ascending: false }))]);
-  R = { settings: s, poles: po, ingredients: i, products: p, clients: c, ddays: dd, users: cu };
+  let parts = []; try { parts = await q(sb.from('ingredient_parts').select('*')); } catch (e) { parts = []; }
+  R = { settings: s, poles: po, ingredients: i, products: p, clients: c, ddays: dd, users: cu, parts };
 }
 function defaultDay() {
   const d = new Date(), act = R.ddays.filter(x => x.active).map(x => x.dow);
@@ -146,10 +147,29 @@ async function prodView() {
   ${poleIds.length ? poleIds.map(k => poleCard(k, byPole[k] || [], prep.filter(x => (x.s.pole_id || x.p.pole_id || 0) === k))).join('') : '<div class="card"><p class="muted">Aucune commande ni préparation pour ce jour.</p></div>'}`);
   prodView.data = { byPole, prep, poleIds };
 }
-function poleIngredients(rows) {
+function directIngredients(rows) {
   const ing = {};
   for (const [pid, qn] of rows) { const p = P(pid); if (!p) continue; const qm = withMargin(p, qn), y = +p.batch_yield || 1; for (const r of p.recipe_items) ing[r.ingredient_id] = (ing[r.ingredient_id] || 0) + qm / y * r.qty; }
   return ing;
+}
+const PARTS = id => (R.parts || []).filter(x => x.ingredient_id === id);
+/* Déplie les levains (sous-recettes) jusqu'aux matières premières ; renvoie aussi les levains à préparer. */
+function expandLevains(direct) {
+  const raw = {}, lev = {};
+  const add = (id, v, depth) => { const ps = PARTS(id);
+    if (!ps.length || depth > 6) { raw[id] = (raw[id] || 0) + v; return; }
+    lev[id] = (lev[id] || 0) + v; for (const x of ps) add(x.part_id, v * x.qty, depth + 1); };
+  for (const [id, v] of Object.entries(direct)) add(id, v, 0);
+  return { raw, lev };
+}
+function poleIngredients(rows) { return expandLevains(directIngredients(rows)).raw; }
+function levainBlock(rows) {
+  const { lev } = expandLevains(directIngredients(rows));
+  const ids = Object.keys(lev); if (!ids.length) return '';
+  const order = id => (PARTS(id).some(x => PARTS(x.part_id).some(y => PARTS(y.part_id).length)) ? 0 : PARTS(id).some(x => PARTS(x.part_id).length) ? 1 : 2);
+  ids.sort((a, b) => order(b) - order(a));
+  return `<h3>Levains à préparer</h3><table class="mini"><tbody>${ids.map(id => { const L = ING(id);
+    return `<tr><td><b>${h(L?.name)}</b>${L?.prep_note ? `<div class="muted" style="font-size:13px">${h(L.prep_note)}</div>` : ''}<div class="muted" style="font-size:13px">${PARTS(id).map(x => `${h(ING(x.part_id)?.name)} ${fmtQty(lev[id] * x.qty, 'g')}`).join(' · ')}</div></td><td class="n"><b>${fmtQty(lev[id], 'g')}</b></td></tr>`; }).join('')}</tbody></table>`;
 }
 function poleCard(k, rows, prep) {
   const pole = POLE(k); const ing = poleIngredients(rows);
@@ -157,7 +177,8 @@ function poleCard(k, rows, prep) {
   return `<div class="card pole"><h2>${h(pole?.name || 'Sans pôle')} <small>marge ${num(pole && pole.margin_pct != null ? pole.margin_pct : R.settings.safety_margin, 1)} %</small></h2>
   ${rows.length ? `<table class="mini"><thead><tr><th>Produit</th><th class="n">Commandé</th><th class="n">Pâte pour</th><th class="n">Fournées</th></tr></thead><tbody>
   ${rows.map(([pid, qn]) => { const p = P(pid), qm = withMargin(p, qn), y = +p?.batch_yield || 1; return `<tr><td>${h(p?.name || '?')}${(p?.recipe_steps || []).filter(s => s.days_before === 0).map(s => `<div class="muted" style="font-size:13px">• ${h(s.label)}</div>`).join('')}</td><td class="n">${num(qn)} ${unitLbl(p)}</td><td class="n"><b>${num(qm)} ${unitLbl(p)}</b></td><td class="n">${y > 1 ? num(qm / y, 2) : '—'}</td></tr>`; }).join('')}</tbody></table>` : '<p class="muted">Rien à cuire pour ce jour.</p>'}
-  ${Object.keys(ing).length ? `<h3>Matières premières (marge incluse)</h3><table class="mini"><tbody>${Object.entries(ing).sort((a, b) => (ING(a[0])?.name || '').localeCompare(ING(b[0])?.name || '')).map(([i, v]) => `<tr><td>${h(ING(i)?.name || '?')}</td><td class="n"><b>${fmtQty(v, ING(i)?.unit || 'g')}</b></td></tr>`).join('')}</tbody></table>` : rows.length ? '<p class="muted" style="font-size:14px">Recettes pas encore encodées : les matières premières apparaîtront ici.</p>' : ''}
+  ${levainBlock(rows)}
+  ${Object.keys(ing).length ? `<h3>Matières premières (marge incluse, levains compris)</h3><table class="mini"><tbody>${Object.entries(ing).sort((a, b) => (ING(a[0])?.name || '').localeCompare(ING(b[0])?.name || '')).map(([i, v]) => `<tr><td>${h(ING(i)?.name || '?')}</td><td class="n"><b>${fmtQty(v, ING(i)?.unit || 'g')}</b></td></tr>`).join('')}</tbody></table>` : rows.length ? '<p class="muted" style="font-size:14px">Recettes pas encore encodées : les matières premières apparaîtront ici.</p>' : ''}
   ${prep.length ? `<h3>À lancer aujourd'hui pour les jours suivants</h3><ul>${prep.map(x => `<li><b>${h(x.s.label)}</b> — ${h(x.p.name)} (${num(withMargin(x.p, x.qn))} ${unitLbl(x.p)}) pour ${h(longDate(x.fd))}</li>`).join('')}</ul>` : ''}</div>`;
 }
 function prodText() {
@@ -176,7 +197,8 @@ function printProd() {
   document.getElementById('print').innerHTML = poleIds.map(k => { const rows = byPole[k] || [], ing = poleIngredients(rows);
     return `<div class="doc"><div class="head"><div><h1>${h(POLE(k)?.name || 'Sans pôle')}</h1>Retrait du ${h(longDate(pday))}</div><div>${h(R.settings.shop_name)}<br>Marge ${num(marginOf({ pole_id: k }), 1)} %</div></div>
     <table><thead><tr><th>Produit</th><th class="n">Commandé</th><th class="n">Pâte pour</th><th class="n">Fournées</th><th>✓</th></tr></thead><tbody>${rows.map(([pid, qn]) => { const p = P(pid), qm = withMargin(p, qn), y = +p?.batch_yield || 1; return `<tr><td>${h(p?.name)}</td><td class="n">${num(qn)} ${unitLbl(p)}</td><td class="n"><b>${num(qm)} ${unitLbl(p)}</b></td><td class="n">${y > 1 ? num(qm / y, 2) : ''}</td><td>☐</td></tr>`; }).join('')}</tbody></table>
-    ${Object.keys(ing).length ? `<h3>Matières premières</h3><table><tbody>${Object.entries(ing).map(([i, v]) => `<tr><td>${h(ING(i)?.name)}</td><td class="n">${fmtQty(v, ING(i)?.unit)}</td><td>☐</td></tr>`).join('')}</tbody></table>` : ''}
+    ${levainBlock(rows)}
+    ${Object.keys(ing).length ? `<h3>Matières premières (levains compris)</h3><table><tbody>${Object.entries(ing).map(([i, v]) => `<tr><td>${h(ING(i)?.name)}</td><td class="n">${fmtQty(v, ING(i)?.unit)}</td><td>☐</td></tr>`).join('')}</tbody></table>` : ''}
     ${prep.filter(x => (x.s.pole_id || x.p.pole_id || 0) === k).map(x => `<p>☐ <b>${h(x.s.label)}</b> — ${h(x.p.name)} (${num(withMargin(x.p, x.qn))} ${unitLbl(x.p)}) pour ${h(longDate(x.fd))}</p>`).join('')}</div>`; }).join('');
   setTimeout(() => window.print(), 50);
 }
@@ -296,7 +318,9 @@ function ingPane() {
   <table class="stack"><thead><tr><th>Nom</th><th>Unité</th><th></th></tr></thead><tbody>
   ${R.ingredients.map(i => `<tr><td><input class="i" data-ing="${h(i.id)}" data-k="name" value="${h(i.name)}"></td><td><select class="i" data-ing="${h(i.id)}" data-k="unit">${['g', 'ml', 'pièce'].map(u => `<option ${u === i.unit ? 'selected' : ''}>${u}</option>`).join('')}</select></td>
   <td><button class="btn sm del" data-a="deling" data-i="${h(i.id)}">Supprimer</button></td></tr>`).join('') || '<tr><td colspan="3" class="muted">Aucun ingrédient pour l\'instant.</td></tr>'}</tbody></table>
-  <button class="btn main" data-a="newing" style="margin-top:14px">+ Ajouter un ingrédient</button></div>`;
+  <button class="btn main" data-a="newing" style="margin-top:14px">+ Ajouter un ingrédient</button></div>
+  ${R.ingredients.filter(i => PARTS(i.id).length).length ? `<div class="card"><h2>Levains</h2><p class="muted">Composition pour 1 kg de levain. Dans la production, chaque levain est déplié jusqu'aux farines, à l'eau et au levain mère.</p><table class="mini"><tbody>
+  ${R.ingredients.filter(i => PARTS(i.id).length).map(i => `<tr><td><b>${h(i.name)}</b>${i.prep_note ? `<div class="muted" style="font-size:13px">${h(i.prep_note)}</div>` : ''}</td><td>${PARTS(i.id).map(x => `${h(ING(x.part_id)?.name)} ${num(x.qty * 1000, 0)} g`).join('<br>')}</td></tr>`).join('')}</tbody></table></div>` : ''}`;
 }
 
 /* ---------- clients & prix ---------- */
