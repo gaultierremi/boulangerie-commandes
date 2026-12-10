@@ -24,6 +24,37 @@ html{scroll-behavior:smooth}
 </style>
 </head>
 <body>
+<div id="intro" style="position:fixed;inset:0;z-index:200;background:#1d1611;overflow:hidden;cursor:pointer">
+<div id="introBg" style="position:absolute;inset:-40px;background:url(../assets/photos/devanture_fermee.jpg) center/cover;filter:blur(28px) brightness(.55)"></div>
+<div id="scene" style="position:absolute;left:50%;top:50%;height:100vh;aspect-ratio:1103/1474;max-width:100vw;transform:translate(-50%,-50%);transform-origin:45.4% 55.5%;transition:transform 2.2s cubic-bezier(.55,0,.25,1)">
+<img src="../assets/photos/devanture.jpg" alt="" style="position:absolute;inset:0;width:100%;height:100%;display:block">
+<div style="position:absolute;left:33.18%;top:27.68%;width:24.3%;height:54.55%;perspective:900px">
+<img id="leaf" src="../assets/photos/porte_battant.jpg" alt="" style="width:100%;height:100%;display:block;transform-origin:0 50%;transition:transform 1.6s cubic-bezier(.45,.05,.3,1),filter 1.6s;box-shadow:0 0 0 1px rgba(30,20,10,.5)">
+</div>
+</div>
+<img id="inside" src="../assets/photos/etals.jpg" alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transform:scale(1.25);transition:opacity 1s ease,transform 2.4s cubic-bezier(.2,.6,.2,1)">
+<div id="hello" style="position:absolute;left:0;right:0;bottom:9vh;text-align:center;color:#FFF6EC;font-family:Fraunces,serif;transition:opacity .6s">
+<p style="margin:0;font-size:clamp(30px,5vw,54px);font-weight:600;text-shadow:0 2px 18px rgba(0,0,0,.6)">Au Four &amp; au Jardin</p>
+<button id="push" style="margin-top:18px;background:#B4532A;color:#fff;border:0;border-radius:999px;padding:15px 30px;font:600 17px 'Work Sans',sans-serif;cursor:pointer;box-shadow:0 8px 24px rgba(0,0,0,.35)">Poussez la porte</button>
+</div>
+<p id="welcome" style="position:absolute;inset:0;margin:0;display:flex;align-items:center;justify-content:center;color:#fff;font:600 clamp(40px,8vw,96px) Fraunces,serif;text-shadow:0 4px 30px rgba(0,0,0,.6);opacity:0;transition:opacity .8s">Bienvenue !</p>
+</div>
+<script>
+(function(){
+var I=document.getElementById('intro');if(/[?&]sans-intro/.test(location.search)){I.remove();return}
+document.documentElement.style.overflow='hidden';
+var go=false;
+function open(){if(go)return;go=true;
+ document.getElementById('hello').style.opacity=0;
+ var L=document.getElementById('leaf');L.style.transform='rotateY(-112deg)';L.style.filter='brightness(.6)';
+ setTimeout(function(){document.getElementById('scene').style.transform='translate(-50%,-50%) scale(5.5)';},1100);
+ setTimeout(function(){var n=document.getElementById('inside');n.style.opacity=1;n.style.transform='scale(1)';},2300);
+ setTimeout(function(){document.getElementById('welcome').style.opacity=1;},2900);
+ setTimeout(function(){I.style.transition='opacity 1s';I.style.opacity=0;document.documentElement.style.overflow='';},4400);
+ setTimeout(function(){I.remove()},5500);}
+I.addEventListener('click',open);
+})();
+</script>
 <div style="width: 100%; background: #F6EFE3; color: #2B2118; font-family: 'Work Sans', sans-serif; font-size: 17px; line-height: 1.6">
 
 <nav style="border-bottom: 1px solid #E2D6C2; background: #F6EFE3">
