@@ -25,8 +25,8 @@ html{scroll-behavior:smooth}
 </head>
 <body>
 <div id="intro" style="position:fixed;inset:0;z-index:200;background:#1d1611;overflow:hidden;cursor:pointer">
-<div style="position:absolute;inset:-60px;background:url(../assets/video/entree_poster.jpg) center/cover;filter:blur(30px) brightness(.45)"></div>
-<video id="vid" src="../assets/video/entree.mp4?v=2" poster="../assets/video/entree_poster.jpg" muted playsinline preload="auto" style="position:absolute;left:50%;top:0;height:100%;max-width:100%;transform:translateX(-50%);object-fit:cover;aspect-ratio:9/16;box-shadow:0 0 80px rgba(0,0,0,.6)"></video>
+<div style="position:absolute;inset:-60px;background:url(../assets/video/entree_poster.jpg?v=3) center/cover;filter:blur(30px) brightness(.45)"></div>
+<video id="vid" src="../assets/video/entree.mp4?v=3" poster="../assets/video/entree_poster.jpg?v=3" muted playsinline preload="auto" style="position:absolute;left:50%;top:0;height:100%;max-width:100%;transform:translateX(-50%);object-fit:cover;aspect-ratio:9/16;box-shadow:0 0 80px rgba(0,0,0,.6)"></video>
 <div id="hello" style="position:absolute;left:0;right:0;bottom:9vh;text-align:center;color:#FFF6EC;font-family:Fraunces,serif;transition:opacity .5s">
 <p style="margin:0;font-size:clamp(30px,5vw,54px);font-weight:600;text-shadow:0 2px 18px rgba(0,0,0,.7)">Au Four &amp; au Jardin</p>
 <button id="push" style="margin-top:18px;background:#B4532A;color:#fff;border:0;border-radius:999px;padding:15px 30px;font:600 17px 'Work Sans',sans-serif;cursor:pointer;box-shadow:0 8px 24px rgba(0,0,0,.35)">Poussez la porte</button>
@@ -36,16 +36,20 @@ html{scroll-behavior:smooth}
 </div>
 <script>
 (function(){
-var I=document.getElementById('intro');if(/[?&]sans-intro/.test(location.search)){I.remove();return}
+var I=document.getElementById('intro');var seen=false;try{seen=localStorage.getItem('afj_intro')==='1'}catch(e){}
+var forced=/[?&]intro/.test(location.search);
+function replayBtn(){var b=document.createElement('button');b.textContent='Revoir l\u2019entr\u00e9e';b.style.cssText='position:fixed;right:14px;top:74px;z-index:150;background:rgba(43,33,24,.8);color:#fff;border:0;border-radius:999px;padding:8px 14px;font:500 13px Work Sans,sans-serif;cursor:pointer';b.onclick=function(){location.href=location.pathname+'?intro=1'};document.body.appendChild(b)}
+function mark(){try{localStorage.setItem('afj_intro','1')}catch(e){}}
+if(/[?&]sans-intro/.test(location.search)||(seen&&!forced)){I.remove();replayBtn();return}
 var V=document.getElementById('vid'),go=false,done=false;
 document.documentElement.style.overflow='hidden';
-function finish(){if(done)return;done=true;document.getElementById('welcome').style.opacity=1;
+function finish(){if(done)return;done=true;mark();document.getElementById('welcome').style.opacity=1;
  setTimeout(function(){I.style.transition='opacity 1.2s';I.style.opacity=0;document.documentElement.style.overflow='';},1800);
  setTimeout(function(){I.remove()},3200);}
 function open(){if(go)return;go=true;document.getElementById('hello').style.opacity=0;
  var p=V.play();if(p&&p.catch)p.catch(finish);}
 V.addEventListener('ended',finish);
-document.getElementById('skip').addEventListener('click',function(e){e.stopPropagation();go=true;done=true;I.remove();document.documentElement.style.overflow=''});
+document.getElementById('skip').addEventListener('click',function(e){e.stopPropagation();go=true;done=true;mark();I.remove();document.documentElement.style.overflow=''});
 I.addEventListener('click',open);
 })();
 </script>
