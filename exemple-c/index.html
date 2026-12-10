@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Exemple C — Carnet du jardin · Au Four et au Jardin</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=DM+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#2F4A2A}a:hover{color:#B0541F}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+@keyframes grow{from{stroke-dashoffset:300}to{stroke-dashoffset:0}}
+.draw path{stroke-dasharray:300;animation:grow 2.4s ease-out both}
+@media(max-width:760px){
+[style*="repeat(4, minmax"]{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+[style*="repeat(3, minmax"],[style*="repeat(12, minmax"]{grid-template-columns:1fr!important}
+[style*="grid-column: span"]{grid-column:auto!important}
+h1{font-size:46px!important}h2{font-size:34px!important}
+[style*="border-right: 3px"],[style*="border-right: 1px solid #C9CDBE"]{border-right:0!important}
+}
+[data-picture-slot]{background-image:repeating-linear-gradient(135deg,rgba(255,255,255,.18) 0 12px,transparent 12px 24px)!important;font-size:14px;text-align:center;padding:12px;box-sizing:border-box}
+html{scroll-behavior:smooth}
+</style>
+</head>
+<body>
+<div style="width: 100%; background: #FBFAF5; color: #1F2A1F; font-family: 'DM Sans', sans-serif; font-size: 17px; line-height: 1.65">
+
+<nav style="max-width: 1200px; margin: 0 auto; padding: 22px 32px; display: flex; justify-content: space-between; align-items: center; gap: 20px; flex-wrap: wrap; border-bottom: 1px solid #1F2A1F; font-size: 14px; text-transform: uppercase; letter-spacing: .1em">
+<span>Saint-Léonard · Liège</span>
+<div style="display: flex; gap: 26px; flex-wrap: wrap">
+<a href="#chapitres" style="color: #1F2A1F; text-decoration: none">Le carnet</a>
+<a href="#pains" style="color: #1F2A1F; text-decoration: none">Les pains</a>
+<a href="#infos" style="color: #1F2A1F; text-decoration: none">Venir</a>
+<a href="#pros" style="color: #B0541F; text-decoration: none; font-weight: 600">Pros</a>
+</div>
+</nav>
+
+<header style="max-width: 1200px; margin: 0 auto; padding: 56px 32px 40px; text-align: center">
+<h1 style="margin: 0; font-family: 'Instrument Serif', serif; font-weight: 400; font-size: 150px; line-height: .9; letter-spacing: -.02em">Au Four <em style="color: #6E8B63">et</em> au Jardin</h1>
+<p style="margin: 22px auto 0; max-width: 36em; font-size: 19px; color: #4A5646">Le carnet d'une boulangerie au levain, de son fournil chiné et du quartier qui la fait vivre.</p>
+</header>
+
+<section style="max-width: 1200px; margin: 0 auto; padding: 0 32px 72px; display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 20px">
+<div data-picture-slot style="grid-column: span 7; aspect-ratio: 4 / 3; background: #E6E4D6; display: flex; align-items: center; justify-content: center; color: #6A705F">Photo : le fournil, lumière du matin</div>
+<div style="grid-column: span 5; display: flex; flex-direction: column; gap: 20px">
+<div data-picture-slot style="width: 100%; aspect-ratio: 4 / 3; background: #DDE3D4; display: flex; align-items: center; justify-content: center; color: #5C6A55">Photo : le jardin</div>
+<p style="margin: 0; font-family: 'Instrument Serif', serif; font-style: italic; font-size: 30px; line-height: 1.25">« Faire du bon pain, et le faire avec le quartier. »</p>
+<p style="margin: 0; font-size: 14px; text-transform: uppercase; letter-spacing: .1em; color: #6E8B63">— Sarah &amp; Kevon</p>
+</div>
+</section>
+
+<section id="chapitres" style="border-top: 1px solid #1F2A1F; border-bottom: 1px solid #1F2A1F">
+<div style="max-width: 1200px; margin: 0 auto; padding: 0 32px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr))">
+<article style="padding: 44px 28px 48px 0; border-right: 1px solid #C9CDBE">
+<p style="margin: 0; font-family: 'Instrument Serif', serif; font-size: 64px; line-height: 1; color: #6E8B63">01</p>
+<h2 style="margin: 10px 0 12px; font-family: 'Instrument Serif', serif; font-weight: 400; font-size: 38px">Le levain</h2>
+<p style="margin: 0; color: #4A5646">Pas de levure, pas de raccourci. Le levain prend son temps, et c'est ce temps qui donne le goût, la mie et la conservation.</p>
+</article>
+<article style="padding: 44px 28px 48px; border-right: 1px solid #C9CDBE">
+<p style="margin: 0; font-family: 'Instrument Serif', serif; font-size: 64px; line-height: 1; color: #6E8B63">02</p>
+<h2 style="margin: 10px 0 12px; font-family: 'Instrument Serif', serif; font-weight: 400; font-size: 38px">Le four</h2>
+<p style="margin: 0; color: #4A5646">Un fournil monté de nos mains, avec des matériaux chinés. Chaque pâte y est pétrie, façonnée et enfournée sur place.</p>
+</article>
+<article style="padding: 44px 0 48px 28px">
+<p style="margin: 0; font-family: 'Instrument Serif', serif; font-size: 64px; line-height: 1; color: #6E8B63">03</p>
+<h2 style="margin: 10px 0 12px; font-family: 'Instrument Serif', serif; font-weight: 400; font-size: 38px">Le jardin</h2>
+<p style="margin: 0; color: #4A5646">Avec l'ASBL Viens !, on transmet aussi des savoir-faire anciens : de l'alimentation à l'habitat, à partager.</p>
+</article>
+</div>
+</section>
+
+<section id="pains" style="max-width: 1200px; margin: 0 auto; padding: 88px 32px; display: flex; flex-wrap: wrap; gap: 56px">
+<div style="flex: 1 1 320px; min-width: 0">
+<svg class="draw" aria-hidden="true" width="120" height="160" viewBox="0 0 120 160" fill="none" stroke="#6E8B63" stroke-width="2" stroke-linecap="round"><path d="M60 155V20"/><path d="M60 40c-14-4-20-14-20-24 12 2 20 10 20 24zM60 40c14-4 20-14 20-24-12 2-20 10-20 24zM60 70c-14-4-20-14-20-24 12 2 20 10 20 24zM60 70c14-4 20-14 20-24-12 2-20 10-20 24zM60 100c-14-4-20-14-20-24 12 2 20 10 20 24zM60 100c14-4 20-14 20-24-12 2-20 10-20 24z"/></svg>
+<h2 style="margin: 18px 0 14px; font-family: 'Instrument Serif', serif; font-weight: 400; font-size: 56px; line-height: 1">L'index des pains</h2>
+<p style="margin: 0; color: #4A5646">Chacun a son prénom, et son caractère. La liste change avec les saisons et les envies du four.</p>
+</div>
+<div style="flex: 2 1 560px; min-width: 0; font-family: 'Instrument Serif', serif; font-size: 30px">
+<p style="margin: 0; padding: 14px 0; border-bottom: 1px solid #C9CDBE; display: flex; gap: 12px"><span>Juste Leblanc</span><span style="flex: 1; border-bottom: 1px dotted #9AA28E; margin-bottom: 10px"></span><em style="font-size: 18px; color: #6A705F; font-family: 'DM Sans', sans-serif; font-style: normal">au levain</em></p>
+<p style="margin: 0; padding: 14px 0; border-bottom: 1px solid #C9CDBE; display: flex; gap: 12px"><span>Grizzzli</span><span style="flex: 1; border-bottom: 1px dotted #9AA28E; margin-bottom: 10px"></span><em style="font-size: 18px; color: #6A705F; font-family: 'DM Sans', sans-serif; font-style: normal">au levain</em></p>
+<p style="margin: 0; padding: 14px 0; border-bottom: 1px solid #C9CDBE; display: flex; gap: 12px"><span>White Rabbit</span><span style="flex: 1; border-bottom: 1px dotted #9AA28E; margin-bottom: 10px"></span><em style="font-size: 18px; color: #6A705F; font-family: 'DM Sans', sans-serif; font-style: normal">au levain</em></p>
+<p style="margin: 0; padding: 14px 0; border-bottom: 1px solid #C9CDBE; display: flex; gap: 12px"><span>Le Paysan</span><span style="flex: 1; border-bottom: 1px dotted #9AA28E; margin-bottom: 10px"></span><em style="font-size: 18px; color: #6A705F; font-family: 'DM Sans', sans-serif; font-style: normal">au levain</em></p>
+<p style="margin: 0; padding: 14px 0; border-bottom: 1px solid #C9CDBE; display: flex; gap: 12px"><span>La Fermière</span><span style="flex: 1; border-bottom: 1px dotted #9AA28E; margin-bottom: 10px"></span><em style="font-size: 18px; color: #6A705F; font-family: 'DM Sans', sans-serif; font-style: normal">au levain</em></p>
+<p style="margin: 0; padding: 14px 0; border-bottom: 1px solid #C9CDBE; display: flex; gap: 12px"><span>Tic &amp; Tac</span><span style="flex: 1; border-bottom: 1px dotted #9AA28E; margin-bottom: 10px"></span><em style="font-size: 18px; color: #6A705F; font-family: 'DM Sans', sans-serif; font-style: normal">au levain</em></p>
+<p style="margin: 18px 0 0; font-family: 'DM Sans', sans-serif; font-size: 16px; color: #6A705F">Et aussi : cramiques, brioches, babka, cookies, financiers…</p>
+</div>
+</section>
+
+<section id="pros" style="background: #2F4A2A; color: #F1F0E6">
+<div style="max-width: 1200px; margin: 0 auto; padding: 72px 32px; display: flex; flex-wrap: wrap; gap: 40px; align-items: flex-end; justify-content: space-between">
+<div style="flex: 1 1 520px; min-width: 0">
+<p style="margin: 0 0 12px; font-size: 14px; text-transform: uppercase; letter-spacing: .1em; color: #BFD0B5">Pour les professionnels</p>
+<h2 style="margin: 0; font-family: 'Instrument Serif', serif; font-weight: 400; font-size: 52px; line-height: 1.05">Épiceries, coopératives, restaurants : notre pain chez vous, trois fois par semaine.</h2>
+</div>
+<a href="../commande.html?type=pro" style="color: #F1F0E6; font-size: 20px; border-bottom: 2px solid #F1F0E6; padding-bottom: 4px; text-decoration: none">Ouvrir un compte et commander →</a>
+</div>
+</section>
+
+<section id="infos" style="max-width: 1200px; margin: 0 auto; padding: 72px 32px; display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 24px">
+<div style="grid-column: span 4">
+<h2 style="margin: 0 0 16px; font-family: 'Instrument Serif', serif; font-weight: 400; font-size: 44px">Venir</h2>
+<p style="margin: 0 0 14px"><a href="https://maps.google.com/?q=Rue+Lamarck+57,+4000+Li%C3%A8ge" style="color:inherit">Rue Lamarck 57</a><br>4000 Liège — Saint-Léonard</p>
+<p style="margin: 0 0 14px">Horaires sur notre fiche Google — ou un petit coup de fil !</p>
+<p style="margin: 0"><a href="tel:+32499826397" style="color:inherit">0499 82 63 97</a></p>
+</div>
+<iframe title="Plan : Rue Lamarck 57, Liège" src="https://maps.google.com/maps?q=Rue%20Lamarck%2057%2C%204000%20Li%C3%A8ge&amp;z=16&amp;output=embed" style="grid-column: span 8; width: 100%; aspect-ratio: 16 / 7; border: 0" loading="lazy"></iframe>
+</section>
+
+<footer style="border-top: 1px solid #1F2A1F; max-width: 1200px; margin: 0 auto; padding: 24px 32px 36px; display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; font-size: 14px; color: #4A5646">
+<span>Au Four et au Jardin — un projet de Viens ! ASBL</span>
+<span><a href="../commande.html" style="color:inherit">Espace commandes</a></span>
+</footer>
+</div>
+<div style="position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:99;background:rgba(17,17,17,.88);padding:6px;border-radius:999px;display:flex;gap:4px;flex-wrap:wrap;justify-content:center;box-shadow:0 6px 20px rgba(0,0,0,.25)"><a href="../exemple-a/" style="color:#fff;padding:6px 12px;border-radius:999px;text-decoration:none;font:600 13px system-ui,sans-serif">A · Fournil chiné</a><a href="../exemple-b/" style="color:#fff;padding:6px 12px;border-radius:999px;text-decoration:none;font:600 13px system-ui,sans-serif">B · Affiche de quartier</a><a href="../exemple-c/" style="background:#fff;color:#111;padding:6px 12px;border-radius:999px;text-decoration:none;font:600 13px system-ui,sans-serif">C · Carnet du jardin</a><a href="../exemple-d/" style="color:#fff;padding:6px 12px;border-radius:999px;text-decoration:none;font:600 13px system-ui,sans-serif">D · Carte des pains</a></div>
+</body>
+</html>

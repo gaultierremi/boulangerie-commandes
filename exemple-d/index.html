@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Exemple D — Carte des pains · Au Four et au Jardin</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#E9C46A}a:hover{color:#F4ECDD}
+button{font:inherit;cursor:pointer}
+@keyframes pop{from{opacity:0;transform:scale(.96)}to{opacity:1;transform:none}}
+.pop{animation:pop .35s ease-out both}
+@media(max-width:760px){
+[style*="repeat(4, minmax"]{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+[style*="repeat(3, minmax"],[style*="repeat(12, minmax"]{grid-template-columns:1fr!important}
+[style*="grid-column: span"]{grid-column:auto!important}
+h1{font-size:46px!important}h2{font-size:34px!important}
+[style*="border-right: 3px"],[style*="border-right: 1px solid #C9CDBE"]{border-right:0!important}
+}
+[data-picture-slot]{background-image:repeating-linear-gradient(135deg,rgba(255,255,255,.18) 0 12px,transparent 12px 24px)!important;font-size:14px;text-align:center;padding:12px;box-sizing:border-box}
+html{scroll-behavior:smooth}
+</style>
+</head>
+<body>
+<div style="width: 100%; background: #22201C; color: #F4ECDD; font-family: 'Bricolage Grotesque', sans-serif; font-size: 17px; line-height: 1.55">
+
+<nav style="max-width: 1200px; margin: 0 auto; padding: 22px 32px; display: flex; align-items: center; gap: 24px; flex-wrap: wrap">
+<a href="../" style="flex: 1; min-width: 220px; color: #F4ECDD; text-decoration: none; font-weight: 800; font-size: 24px">Au Four <span style="color: #E9C46A">&amp;</span> au Jardin</a>
+<a href="#carte" style="color: #F4ECDD; text-decoration: none">La carte</a>
+<a href="#infos" style="color: #F4ECDD; text-decoration: none">Nous trouver</a>
+<a href="#pros" style="background: #E9C46A; color: #22201C; padding: 11px 20px; border-radius: 12px; text-decoration: none; font-weight: 600">Commander (pros)</a>
+</nav>
+
+<header style="max-width: 1200px; margin: 0 auto; padding: 48px 32px 72px; display: flex; flex-wrap: wrap; gap: 40px; align-items: stretch">
+<div style="flex: 1 1 480px; min-width: 0; display: flex; flex-direction: column; justify-content: center">
+<h1 style="margin: 0; font-weight: 800; font-size: 76px; line-height: 1; letter-spacing: -.02em">Du levain,<br>des mains,<br><span style="color: #E9C46A">des prénoms.</span></h1>
+<p style="margin: 22px 0 0; max-width: 30em; color: #CFC5B3; font-size: 19px">La boulangerie de quartier de Saint-Léonard. Choisissez un pain sur la carte : il se présente.</p>
+</div>
+<div style="flex: 1 1 400px; min-width: 0; background: #2F2C27; border: 1px solid #4A453D; border-radius: 24px; padding: 28px">
+<p style="margin: 0 0 14px; font-size: 13px; text-transform: uppercase; letter-spacing: .14em; color: #E9C46A">Au four cette semaine</p>
+<div id="days" style="display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 18px">
+
+</div>
+<p style="margin: 0 0 6px; font-weight: 600; font-size: 22px"><span id="jour">Mardi</span></p>
+<p style="margin: 0; color: #CFC5B3">Bientôt ici : la liste des pains du jour, tirée directement de la production.</p>
+</div>
+</header>
+
+<section id="carte" style="background: #F4ECDD; color: #22201C">
+<div style="max-width: 1200px; margin: 0 auto; padding: 80px 32px; display: flex; flex-wrap: wrap; gap: 40px">
+<div style="flex: 1 1 520px; min-width: 0">
+<h2 style="margin: 0 0 8px; font-weight: 800; font-size: 54px; line-height: 1; letter-spacing: -.02em">La carte</h2>
+<p style="margin: 0 0 28px; color: #5E574B">Cliquez sur un nom.</p>
+<div id="breads" style="display: flex; flex-wrap: wrap; gap: 12px"></div>
+</div>
+<div id="card" class="pop" style="flex: 1 1 400px; min-width: 0; background: #22201C; color: #F4ECDD; border-radius: 28px; padding: 28px; display: flex; flex-direction: column; gap: 16px">
+<div data-picture-slot style="width: 100%; aspect-ratio: 4 / 3; border-radius: 18px; background: #3A362F; display: flex; align-items: center; justify-content: center; color: #A89D8A">Photo du pain sélectionné</div>
+<p style="margin: 0; font-size: 13px; text-transform: uppercase; letter-spacing: .14em; color: #E9C46A"><span id="cat">Pain spécial</span></p>
+<h3 style="margin: 0; font-weight: 800; font-size: 40px; line-height: 1"><span id="nom">Grizzzli</span></h3>
+<p style="margin: 0; color: #CFC5B3">Ses farines, ses graines et l'histoire de son nom : bientôt ici. En attendant, demandez au comptoir !</p>
+</div>
+</div>
+</section>
+
+<section style="max-width: 1200px; margin: 0 auto; padding: 80px 32px; display: flex; flex-wrap: wrap; gap: 48px; align-items: center">
+<div data-picture-slot style="flex: 1 1 420px; aspect-ratio: 1 / 1; border-radius: 50%; background: #3A362F; display: flex; align-items: center; justify-content: center; color: #A89D8A">Portrait : Sarah &amp; Kevon</div>
+<div style="flex: 1 1 460px; min-width: 0">
+<h2 style="margin: 0 0 16px; font-weight: 800; font-size: 48px; line-height: 1.05">Un fournil chiné, un jardin, un quartier.</h2>
+<p style="margin: 0 0 14px; color: #CFC5B3">Sarah et Kevon faisaient leur pain chez eux depuis des années. Ils ont monté le fournil de la rue Lamarck avec des matériaux de récup.</p>
+<p style="margin: 0; color: #CFC5B3">Le projet est porté par l'ASBL Viens !, qui transmet les savoir-faire anciens, de l'alimentation à l'habitat.</p>
+</div>
+</section>
+
+<section id="pros" style="max-width: 1200px; margin: 0 auto; padding: 0 32px 80px">
+<div style="border: 1px solid #4A453D; border-radius: 28px; padding: 44px">
+<h2 style="margin: 0 0 28px; font-weight: 800; font-size: 44px; line-height: 1.05">Pros : commander en 3 temps</h2>
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px">
+<div><p style="margin: 0; font-size: 48px; font-weight: 800; color: #E9C46A">1</p><p style="margin: 4px 0 0; font-weight: 600; font-size: 20px">Créez votre compte</p><p style="margin: 4px 0 0; color: #CFC5B3">Validé par la boulangerie, avec vos prix.</p></div>
+<div><p style="margin: 0; font-size: 48px; font-weight: 800; color: #E9C46A">2</p><p style="margin: 4px 0 0; font-weight: 600; font-size: 20px">Commandez en ligne</p><p style="margin: 4px 0 0; color: #CFC5B3">Jusqu'à 18 h l'avant-veille.</p></div>
+<div><p style="margin: 0; font-size: 48px; font-weight: 800; color: #E9C46A">3</p><p style="margin: 4px 0 0; font-weight: 600; font-size: 20px">On livre</p><p style="margin: 4px 0 0; color: #CFC5B3">Mardi, mercredi, jeudi, avec le bon de livraison.</p></div>
+</div>
+<a href="../commande.html?type=pro" style="display: inline-block; margin-top: 30px; background: #E9C46A; color: #22201C; padding: 15px 26px; border-radius: 14px; text-decoration: none; font-weight: 600">Ouvrir mon compte pro</a>
+</div>
+</section>
+
+<footer id="infos" style="background: #E9C46A; color: #22201C">
+<div style="max-width: 1200px; margin: 0 auto; padding: 44px 32px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px">
+<div><p style="margin: 0 0 6px; font-weight: 800; font-size: 22px"><a href="https://maps.google.com/?q=Rue+Lamarck+57,+4000+Li%C3%A8ge" style="color:inherit">Rue Lamarck 57</a></p><p style="margin: 0">4000 Liège, Saint-Léonard</p></div>
+<div><p style="margin: 0 0 6px; font-weight: 800; font-size: 22px">Comptoir</p><p style="margin: 0">Horaires sur notre fiche Google — ou un petit coup de fil !</p></div>
+<div><p style="margin: 0 0 6px; font-weight: 800; font-size: 22px"><a href="tel:+32499826397" style="color:inherit">0499 82 63 97</a></p><p style="margin: 0">Viens ! ASBL</p></div>
+</div>
+</footer>
+</div>
+<div style="position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:99;background:rgba(17,17,17,.88);padding:6px;border-radius:999px;display:flex;gap:4px;flex-wrap:wrap;justify-content:center;box-shadow:0 6px 20px rgba(0,0,0,.25)"><a href="../exemple-a/" style="color:#fff;padding:6px 12px;border-radius:999px;text-decoration:none;font:600 13px system-ui,sans-serif">A · Fournil chiné</a><a href="../exemple-b/" style="color:#fff;padding:6px 12px;border-radius:999px;text-decoration:none;font:600 13px system-ui,sans-serif">B · Affiche de quartier</a><a href="../exemple-c/" style="color:#fff;padding:6px 12px;border-radius:999px;text-decoration:none;font:600 13px system-ui,sans-serif">C · Carnet du jardin</a><a href="../exemple-d/" style="background:#fff;color:#111;padding:6px 12px;border-radius:999px;text-decoration:none;font:600 13px system-ui,sans-serif">D · Carte des pains</a></div>
+<script>
+(function(){
+var breads=[['Juste Leblanc','Pain au levain'],['Grizzzli','Pain spécial'],['White Rabbit','Pain spécial'],['Le Paysan','Miche'],['Le Mi','Pain au levain'],['Tic & Tac','Pain spécial'],['Prosta+','Pain spécial'],['Level Complete','Pain spécial'],['La Fermière','Miche'],['Le Fermier','Miche'],['Paris 13e','Pain spécial'],['Baguette','Pain']];
+var days=['Mardi','Mercredi','Jeudi','Vendredi','Samedi'];
+var bOn='background:#22201C;color:#E9C46A;border:2px solid #22201C',bOff='background:transparent;color:#22201C;border:2px solid #22201C';
+var dOn='background:#E9C46A;color:#22201C;border:1px solid #E9C46A',dOff='background:transparent;color:#F4ECDD;border:1px solid #4A453D';
+var bw=document.getElementById('breads'),dw=document.getElementById('days'),card=document.getElementById('card');
+function drawB(sel){bw.innerHTML='';breads.forEach(function(b){var e=document.createElement('button');e.textContent=b[0];e.style.cssText='border-radius:999px;padding:12px 20px;font-weight:600;font-size:18px;min-height:44px;'+(b[0]===sel?bOn:bOff);e.onclick=function(){drawB(b[0]);document.getElementById('cat').textContent=b[1];document.getElementById('nom').textContent=b[0];card.classList.remove('pop');void card.offsetWidth;card.classList.add('pop')};bw.appendChild(e)})}
+function drawD(sel){dw.innerHTML='';days.forEach(function(d){var e=document.createElement('button');e.textContent=d;e.style.cssText='border-radius:10px;padding:10px 14px;min-height:44px;font-weight:600;'+(d===sel?dOn:dOff);e.onclick=function(){drawD(d);document.getElementById('jour').textContent=d};dw.appendChild(e)})}
+drawB('Grizzzli');drawD('Mardi');
+})();
+</script>
+</body>
+</html>

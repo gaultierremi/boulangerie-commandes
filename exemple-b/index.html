@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Exemple B — Affiche de quartier · Au Four et au Jardin</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Caveat:wght@600&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#FFF4E2}a:hover{color:#FFD9A8}
+@keyframes slide{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes wiggle{0%,100%{transform:rotate(-6deg)}50%{transform:rotate(4deg)}}
+.marquee{display:flex;width:max-content;animation:slide 28s linear infinite}
+.spin{animation:spin 18s linear infinite}
+.wiggle{animation:wiggle 3s ease-in-out infinite}
+@media(max-width:760px){
+[style*="repeat(4, minmax"]{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+[style*="repeat(3, minmax"],[style*="repeat(12, minmax"]{grid-template-columns:1fr!important}
+[style*="grid-column: span"]{grid-column:auto!important}
+h1{font-size:46px!important}h2{font-size:34px!important}
+[style*="border-right: 3px"],[style*="border-right: 1px solid #C9CDBE"]{border-right:0!important}
+}
+[data-picture-slot]{background-image:repeating-linear-gradient(135deg,rgba(255,255,255,.18) 0 12px,transparent 12px 24px)!important;font-size:14px;text-align:center;padding:12px;box-sizing:border-box}
+html{scroll-behavior:smooth}
+</style>
+</head>
+<body>
+<div style="width: 100%; background: #FFF4E2; color: #13261B; font-family: 'Space Mono', monospace; font-size: 16px; line-height: 1.6; overflow: hidden">
+
+<nav style="position: relative; z-index: 2; display: flex; align-items: center; gap: 0; flex-wrap: wrap; background: #13261B">
+<a href="../" style="font-family: Caveat, cursive; font-size: 34px; color: #FFF4E2; text-decoration: none; padding: 6px 24px; flex: 1; min-width: 200px">au four &amp; au jardin</a>
+<a href="#pains" style="color: #FFF4E2; text-decoration: none; padding: 18px 20px; font-weight: 700; text-transform: uppercase; font-size: 14px">Nos pains</a>
+<a href="#histoire" style="color: #FFF4E2; text-decoration: none; padding: 18px 20px; font-weight: 700; text-transform: uppercase; font-size: 14px">L'histoire</a>
+<a href="#infos" style="color: #FFF4E2; text-decoration: none; padding: 18px 20px; font-weight: 700; text-transform: uppercase; font-size: 14px">Nous trouver</a>
+<a href="#pros" style="background: #F0532D; color: #FFF4E2; text-decoration: none; padding: 18px 24px; font-weight: 700; text-transform: uppercase; font-size: 14px">Commander (pros)</a>
+</nav>
+
+<header style="position: relative; min-height: 640px; display: flex; align-items: center; justify-content: center; text-align: center">
+<div data-picture-slot style="position: absolute; inset: 0; background: #3C5A45; display: flex; align-items: flex-end; justify-content: flex-end; padding: 18px; color: #CFE0D3; font-size: 13px">Vidéo en boucle : mains dans la pâte, enfournement</div>
+<div style="position: relative; padding: 0 24px">
+<h1 style="margin: 0; font-family: Anton, sans-serif; font-weight: 400; font-size: 120px; line-height: .95; text-transform: uppercase; color: #FFF4E2">Du pain de quartier<br>pour le quartier</h1>
+<p style="margin: 18px 0 0; font-family: Caveat, cursive; font-size: 40px; color: #FFD9A8">levain, mains farinées &amp; matériaux chinés</p>
+</div>
+<svg class="spin" aria-hidden="true" width="170" height="170" viewBox="0 0 200 200" style="position: absolute; right: 6%; bottom: -60px"><circle cx="100" cy="100" r="98" fill="#F0532D"/><defs><path id="ring" d="M100,100 m-70,0 a70,70 0 1,1 140,0 a70,70 0 1,1 -140,0"/></defs><text font-family="Space Mono" font-weight="700" font-size="17" fill="#FFF4E2" letter-spacing="3"><textPath href="#ring">100% LEVAIN · FAIT MAIN · SAINT-LÉONARD ·</textPath></text><path d="M70 112c0-18 14-30 30-30s30 12 30 30v8H70z" fill="none" stroke="#FFF4E2" stroke-width="5"/></svg>
+</header>
+
+<div style="background: #F0532D; color: #FFF4E2; padding: 18px 0; overflow: hidden; border-top: 3px solid #13261B; border-bottom: 3px solid #13261B">
+<div class="marquee" style="font-family: Anton, sans-serif; font-size: 44px; text-transform: uppercase; gap: 40px; white-space: nowrap">
+<span>Juste Leblanc ✱ Grizzzli ✱ White Rabbit ✱ Le Paysan ✱ Tic &amp; Tac ✱ Level Complete ✱ La Fermière ✱ Paris 13e ✱</span>
+<span>Juste Leblanc ✱ Grizzzli ✱ White Rabbit ✱ Le Paysan ✱ Tic &amp; Tac ✱ Level Complete ✱ La Fermière ✱ Paris 13e ✱</span>
+</div>
+</div>
+
+<section id="histoire" style="background: #1E5B3A; color: #FFF4E2; padding: 110px 32px; text-align: center; position: relative">
+<p style="position: absolute; left: 5%; top: 60px; margin: 0; font-family: Caveat, cursive; font-size: 30px; color: #FFD9A8; transform: rotate(-8deg); max-width: 220px; line-height: 1.1">un fournil monté avec ce qu'on a chiné →</p>
+<p style="display: inline-block; margin: 0 0 22px; background: #F0532D; padding: 4px 12px; font-weight: 700; text-transform: uppercase; font-size: 14px">L'histoire</p>
+<h2 style="margin: 0 auto; max-width: 900px; font-family: Anton, sans-serif; font-weight: 400; font-size: 72px; line-height: 1; text-transform: uppercase">Sarah &amp; Kevon faisaient leur pain à la maison. Puis ils ont ouvert un fournil.</h2>
+<p style="margin: 28px auto 0; max-width: 640px; color: #D6E6DA">Rue Lamarck, au cœur de Saint-Léonard. Un projet de l'ASBL Viens ! qui transmet les savoir-faire anciens — du pain au jardin, de l'alimentation à l'habitat.</p>
+<p style="margin: 34px 0 0; font-family: Anton, sans-serif; font-size: 40px; letter-spacing: .3em">✱ ✱ ✱</p>
+</section>
+
+<section id="pains" style="padding: 100px 32px; max-width: 1240px; margin: 0 auto">
+<h2 style="margin: 0 0 40px; font-family: Anton, sans-serif; font-weight: 400; font-size: 84px; line-height: 1; text-transform: uppercase">Qui est <span style="color: #F0532D">Grizzzli</span> ?</h2>
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px">
+<div style="position: relative"><div data-picture-slot style="width: 100%; aspect-ratio: 3 / 4; background: #E9DCC4; display: flex; align-items: center; justify-content: center; color: #6B5B45">Photo pain</div><p class="wiggle" style="position: absolute; top: 18px; left: 18px; margin: 0; background: #FFF4E2; border: 3px solid #13261B; padding: 6px 14px; font-family: Anton, sans-serif; font-size: 28px; text-transform: uppercase">Juste Leblanc</p><p style="margin: 10px 0 0">Demandez au comptoir ce qu'il y a dedans.</p></div>
+<div style="position: relative"><div data-picture-slot style="width: 100%; aspect-ratio: 3 / 4; background: #E9DCC4; display: flex; align-items: center; justify-content: center; color: #6B5B45">Photo pain</div><p class="wiggle" style="position: absolute; top: 18px; left: 18px; margin: 0; background: #F0532D; color: #FFF4E2; border: 3px solid #13261B; padding: 6px 14px; font-family: Anton, sans-serif; font-size: 28px; text-transform: uppercase">Grizzzli</p><p style="margin: 10px 0 0">Demandez au comptoir ce qu'il y a dedans.</p></div>
+<div style="position: relative"><div data-picture-slot style="width: 100%; aspect-ratio: 3 / 4; background: #E9DCC4; display: flex; align-items: center; justify-content: center; color: #6B5B45">Photo pain</div><p class="wiggle" style="position: absolute; top: 18px; left: 18px; margin: 0; background: #1E5B3A; color: #FFF4E2; border: 3px solid #13261B; padding: 6px 14px; font-family: Anton, sans-serif; font-size: 28px; text-transform: uppercase">White Rabbit</p><p style="margin: 10px 0 0">Demandez au comptoir ce qu'il y a dedans.</p></div>
+</div>
+<p style="margin: 28px 0 0; font-family: Caveat, cursive; font-size: 32px; color: #1E5B3A">+ cramiques, brioches, babka, cookies… selon l'humeur du four</p>
+</section>
+
+<section id="pros" style="background: #13261B; color: #FFF4E2; padding: 90px 32px">
+<div style="max-width: 1240px; margin: 0 auto; display: flex; flex-wrap: wrap; gap: 40px; align-items: center">
+<h2 style="flex: 1 1 520px; margin: 0; font-family: Anton, sans-serif; font-weight: 400; font-size: 76px; line-height: 1; text-transform: uppercase">Épicerie, resto, coopé ? <span style="color: #F0532D">On livre.</span></h2>
+<div style="flex: 1 1 360px">
+<p style="margin: 0 0 22px">Commande en ligne jusqu'à 18 h l'avant-veille. Vos prix, vos habitudes, votre bon de livraison.</p>
+<a href="../commande.html?type=pro" style="display: inline-block; background: #F0532D; padding: 16px 28px; font-weight: 700; text-transform: uppercase; text-decoration: none; border: 3px solid #FFF4E2">Ouvrir un compte pro →</a>
+</div>
+</div>
+</section>
+
+<section id="infos" style="padding: 90px 32px; max-width: 1240px; margin: 0 auto"><div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border: 3px solid #13261B">
+<div style="padding: 28px; border-right: 3px solid #13261B"><p style="margin: 0 0 8px; font-family: Anton, sans-serif; font-size: 32px; text-transform: uppercase">Où</p><p style="margin: 0"><a href="https://maps.google.com/?q=Rue+Lamarck+57,+4000+Li%C3%A8ge" style="color:inherit">Rue Lamarck 57</a><br>4000 Liège</p></div>
+<div style="padding: 28px; border-right: 3px solid #13261B"><p style="margin: 0 0 8px; font-family: Anton, sans-serif; font-size: 32px; text-transform: uppercase">Quand</p><p style="margin: 0">Horaires sur notre fiche Google — ou un petit coup de fil !</p></div>
+<div style="padding: 28px"><p style="margin: 0 0 8px; font-family: Anton, sans-serif; font-size: 32px; text-transform: uppercase">Allô</p><p style="margin: 0"><a href="tel:+32499826397" style="color:inherit">0499 82 63 97</a></p></div>
+</div>
+</section>
+
+<footer style="background: #F0532D; color: #FFF4E2; text-align: center; padding: 40px 24px 28px">
+<p style="margin: 0; font-family: Anton, sans-serif; font-size: 96px; line-height: 1; text-transform: uppercase">Au four &amp; au jardin</p>
+<p style="margin: 12px 0 0; font-size: 13px">Viens ! ASBL · Saint-Léonard, Liège</p>
+</footer>
+</div>
+<div style="position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:99;background:rgba(17,17,17,.88);padding:6px;border-radius:999px;display:flex;gap:4px;flex-wrap:wrap;justify-content:center;box-shadow:0 6px 20px rgba(0,0,0,.25)"><a href="../exemple-a/" style="color:#fff;padding:6px 12px;border-radius:999px;text-decoration:none;font:600 13px system-ui,sans-serif">A · Fournil chiné</a><a href="../exemple-b/" style="background:#fff;color:#111;padding:6px 12px;border-radius:999px;text-decoration:none;font:600 13px system-ui,sans-serif">B · Affiche de quartier</a><a href="../exemple-c/" style="color:#fff;padding:6px 12px;border-radius:999px;text-decoration:none;font:600 13px system-ui,sans-serif">C · Carnet du jardin</a><a href="../exemple-d/" style="color:#fff;padding:6px 12px;border-radius:999px;text-decoration:none;font:600 13px system-ui,sans-serif">D · Carte des pains</a></div>
+</body>
+</html>

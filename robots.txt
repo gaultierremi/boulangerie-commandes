@@ -2,4 +2,8 @@ User-agent: *
 Allow: /
 Disallow: /admin.html
 Disallow: /commande.html
+Disallow: /exemple-a/
+Disallow: /exemple-b/
+Disallow: /exemple-c/
+Disallow: /exemple-d/
 Sitemap: https://aufouretaujardin.com/sitemap.xml
