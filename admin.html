@@ -235,7 +235,8 @@ function orderView() {
   const cl = C(asClient), o = orders.find(x => x.client_id === asClient);
   if (!draft) draft = { items: Object.fromEntries((o?.order_items || []).map(it => [it.product_id, +it.qty])), note: o?.note || '' };
   const list = R.products.filter(p => p.active || draft.items[p.id]);
-  const cats = [...new Set(list.map(p => p.category))];
+  const CAT_ORDER = ['Pains', 'Sucrés', 'Biscuits', 'Salés', 'Farines'], rk = c => { const i = CAT_ORDER.indexOf(c); return i < 0 ? 99 : i; };
+  const cats = [...new Set(list.map(p => p.category))].sort((a, b) => rk(a) - rk(b) || a.localeCompare(b));
   shell(`<button class="btn sm" data-a="back">← Retour</button>
   <div class="card" style="margin-top:14px"><h2>${h(cl?.name)} — ${h(longDate(pday))}</h2><p class="muted">Saisie par la boulangerie : possible même après la clôture. Prix appliqués : ceux de ce client.</p></div>
   ${cats.map(cat => `<div class="card"><h3 style="margin-top:0">${h(cat)}</h3>${list.filter(p => p.category === cat).map(p => { const st = p.unit === 'kg' ? 0.5 : 1; return `<div class="prod"><div><b>${h(p.name)}</b><small>${eur(priceOf(asClient, p.id))} / ${unitLbl(p)}</small></div>

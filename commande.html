@@ -119,7 +119,7 @@ function render() {
     <div class="step"><button data-a="dec" data-p="${h(p.id)}" data-s="${step}" ${lock ? 'disabled' : ''} aria-label="Moins">−</button>
     <input type="number" inputmode="decimal" min="0" step="${step}" data-q="${h(p.id)}" value="${+draft.items[p.id] || 0}" ${lock ? 'disabled' : ''} aria-label="Quantité ${h(p.name)}">
     <button data-a="inc" data-p="${h(p.id)}" data-s="${step}" ${lock ? 'disabled' : ''} aria-label="Plus">+</button></div></div>`; };
-  const ORDER = ['Pains', 'Miches', 'Pains spéciaux', 'Viennoiseries', 'Pâtisseries', 'Biscuits', 'Farines'];
+  const ORDER = ['Pains', 'Sucrés', 'Biscuits', 'Salés', 'Farines'];
   const rank = c => { const i = ORDER.indexOf(c); return i < 0 ? 99 : i; };
   const group = list => { const cats = [...new Set(list.map(p => p.category))].sort((a, b) => rank(a) - rank(b) || a.localeCompare(b)); return cats.map(c => `<h3>${h(c)}</h3>${list.filter(p => p.category === c).map(row).join('')}`).join(''); };
   const days = S.days || [];
