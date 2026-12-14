@@ -168,8 +168,8 @@ function levainBlock(rows) {
   const ids = Object.keys(lev); if (!ids.length) return '';
   const order = id => (PARTS(id).some(x => PARTS(x.part_id).some(y => PARTS(y.part_id).length)) ? 0 : PARTS(id).some(x => PARTS(x.part_id).length) ? 1 : 2);
   ids.sort((a, b) => order(b) - order(a));
-  return `<h3>Levains à préparer</h3><table class="mini"><tbody>${ids.map(id => { const L = ING(id);
-    return `<tr><td><b>${h(L?.name)}</b>${L?.prep_note ? `<div class="muted" style="font-size:13px">${h(L.prep_note)}</div>` : ''}<div class="muted" style="font-size:13px">${PARTS(id).map(x => `${h(ING(x.part_id)?.name)} ${fmtQty(lev[id] * x.qty, 'g')}`).join(' · ')}</div></td><td class="n"><b>${fmtQty(lev[id], 'g')}</b></td></tr>`; }).join('')}</tbody></table>`;
+  return `<h3>Levains et préparations de base</h3><table class="mini"><tbody>${ids.map(id => { const L = ING(id);
+    return `<tr><td><b>${h(L?.name)}</b>${L?.prep_note ? `<div class="muted" style="font-size:13px">${h(L.prep_note)}</div>` : ''}<div class="muted" style="font-size:13px">${PARTS(id).map(x => `${h(ING(x.part_id)?.name)} ${fmtQty(lev[id] * x.qty, ING(x.part_id)?.unit || 'g')}`).join(' · ')}</div></td><td class="n"><b>${fmtQty(lev[id], 'g')}</b></td></tr>`; }).join('')}</tbody></table>`;
 }
 function poleCard(k, rows, prep) {
   const pole = POLE(k); const ing = poleIngredients(rows);
@@ -319,8 +319,8 @@ function ingPane() {
   ${R.ingredients.map(i => `<tr><td><input class="i" data-ing="${h(i.id)}" data-k="name" value="${h(i.name)}"></td><td><select class="i" data-ing="${h(i.id)}" data-k="unit">${['g', 'ml', 'pièce'].map(u => `<option ${u === i.unit ? 'selected' : ''}>${u}</option>`).join('')}</select></td>
   <td><button class="btn sm del" data-a="deling" data-i="${h(i.id)}">Supprimer</button></td></tr>`).join('') || '<tr><td colspan="3" class="muted">Aucun ingrédient pour l\'instant.</td></tr>'}</tbody></table>
   <button class="btn main" data-a="newing" style="margin-top:14px">+ Ajouter un ingrédient</button></div>
-  ${R.ingredients.filter(i => PARTS(i.id).length).length ? `<div class="card"><h2>Levains</h2><p class="muted">Composition pour 1 kg de levain. Dans la production, chaque levain est déplié jusqu'aux farines, à l'eau et au levain mère.</p><table class="mini"><tbody>
-  ${R.ingredients.filter(i => PARTS(i.id).length).map(i => `<tr><td><b>${h(i.name)}</b>${i.prep_note ? `<div class="muted" style="font-size:13px">${h(i.prep_note)}</div>` : ''}</td><td>${PARTS(i.id).map(x => `${h(ING(x.part_id)?.name)} ${num(x.qty * 1000, 0)} g`).join('<br>')}</td></tr>`).join('')}</tbody></table></div>` : ''}`;
+  ${R.ingredients.filter(i => PARTS(i.id).length).length ? `<div class="card"><h2>Levains et préparations de base</h2><p class="muted">Composition pour 1 kg. Dans la production, chaque préparation est dépliée jusqu'aux matières premières.</p><table class="mini"><tbody>
+  ${R.ingredients.filter(i => PARTS(i.id).length).map(i => `<tr><td><b>${h(i.name)}</b>${i.prep_note ? `<div class="muted" style="font-size:13px">${h(i.prep_note)}</div>` : ''}</td><td>${PARTS(i.id).map(x => `${h(ING(x.part_id)?.name)} ${fmtQty(x.qty * 1000, ING(x.part_id)?.unit || 'g')}`).join('<br>')}</td></tr>`).join('')}</tbody></table></div>` : ''}`;
 }
 
 /* ---------- clients & prix ---------- */
