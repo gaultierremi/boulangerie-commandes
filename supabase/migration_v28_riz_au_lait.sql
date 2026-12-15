@@ -1,0 +1,1 @@
+-- v28 (appliqué le 15/12) : Riz au lait (préparé) = préparation J-1 ; 1 recette ≈ 4,4 L (lait 3500, crème 500, sucre 360, riz rond 440, sel 2, 4 gousses vanille, 4 œufs, 1 jaune ≈ 18 g)

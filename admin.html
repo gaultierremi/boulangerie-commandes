@@ -205,7 +205,7 @@ function taskBlock(tasks, print) {
   if (!tasks.length) return '';
   return `<h3>À préparer aujourd'hui pour les jours suivants</h3><table class="${print ? '' : 'mini'}"><tbody>${tasks.map(t => { const L = ING(t.id);
     const parts = PARTS(t.id).map(x => { const c = ING(x.part_id), v = t.q * x.qty; return `${h(c?.name)} ${fmtQty(v, c?.unit || 'g')}${PARTS(x.part_id).length && LEAD(x.part_id) > t.d ? ' (déjà prêt)' : ''}`; }).join(' · ');
-    return `<tr><td>${print ? '☐ ' : ''}<b>${h(L?.name)}</b> — pour le ${h(longDate(t.fd))} (J-${t.d})${L?.prep_note ? `<div class="muted" style="font-size:13px">${h(L.prep_note)}</div>` : ''}<div class="muted" style="font-size:13px">${parts}</div></td><td class="n"><b>${fmtQty(t.q, 'g')}</b></td></tr>`; }).join('')}</tbody></table>`;
+    return `<tr><td>${print ? '☐ ' : ''}<b>${h(L?.name)}</b> — pour le ${h(longDate(t.fd))} (J-${t.d})${L?.prep_note ? `<div class="muted" style="font-size:13px">${h(L.prep_note)}</div>` : ''}<div class="muted" style="font-size:13px">${parts}</div></td><td class="n"><b>${fmtQty(t.q, L?.unit || 'g')}</b></td></tr>`; }).join('')}</tbody></table>`;
 }
 
 // Tableau des pains par étapes (comme la feuille de Kevin) : une colonne par pain
@@ -242,12 +242,12 @@ function productSheets(rows, print) {
 }
 function levainBlock(rows) {
   const { lev, ready } = planDay(directIngredients(rows), 0);
-  const readyHtml = Object.keys(ready).length ? `<h3>Déjà préparé les jours précédents — à vérifier</h3><table class="mini"><tbody>${Object.entries(ready).map(([id, v]) => `<tr><td>☐ <b>${h(ING(id)?.name)}</b> <span class="muted" style="font-size:13px">(préparé à J-${LEAD(id)})</span></td><td class="n"><b>${fmtQty(v, 'g')}</b></td></tr>`).join('')}</tbody></table>` : '';
+  const readyHtml = Object.keys(ready).length ? `<h3>Déjà préparé les jours précédents — à vérifier</h3><table class="mini"><tbody>${Object.entries(ready).map(([id, v]) => `<tr><td>☐ <b>${h(ING(id)?.name)}</b> <span class="muted" style="font-size:13px">(préparé à J-${LEAD(id)})</span></td><td class="n"><b>${fmtQty(v, ING(id)?.unit || 'g')}</b></td></tr>`).join('')}</tbody></table>` : '';
   const ids = Object.keys(lev); if (!ids.length) return readyHtml;
   const order = id => (PARTS(id).some(x => PARTS(x.part_id).some(y => PARTS(y.part_id).length)) ? 0 : PARTS(id).some(x => PARTS(x.part_id).length) ? 1 : 2);
   ids.sort((a, b) => order(b) - order(a));
   return readyHtml + `<h3>Levains et préparations du jour</h3><table class="mini"><tbody>${ids.map(id => { const L = ING(id);
-    return `<tr><td><b>${h(L?.name)}</b>${L?.prep_note ? `<div class="muted" style="font-size:13px">${h(L.prep_note)}</div>` : ''}<div class="muted" style="font-size:13px">${PARTS(id).map(x => `${h(ING(x.part_id)?.name)} ${fmtQty(lev[id] * x.qty, ING(x.part_id)?.unit || 'g')}`).join(' · ')}</div></td><td class="n"><b>${fmtQty(lev[id], 'g')}</b></td></tr>`; }).join('')}</tbody></table>`;
+    return `<tr><td><b>${h(L?.name)}</b>${L?.prep_note ? `<div class="muted" style="font-size:13px">${h(L.prep_note)}</div>` : ''}<div class="muted" style="font-size:13px">${PARTS(id).map(x => `${h(ING(x.part_id)?.name)} ${fmtQty(lev[id] * x.qty, ING(x.part_id)?.unit || 'g')}`).join(' · ')}</div></td><td class="n"><b>${fmtQty(lev[id], L?.unit || 'g')}</b></td></tr>`; }).join('')}</tbody></table>`;
 }
 function poleCard(k, rows, prep) {
   const pole = POLE(k); const ing = poleIngredients(rows);
