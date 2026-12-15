@@ -1,0 +1,2 @@
+-- v27 (appliqué le 15/12) : Palets bretons = 250 beurre, 225 sucre, 10 poudre à lever, 104 jaunes, 335 T65, 6 sel (930 g de pâte, batch_yield 0,93 kg)
+-- Commande interne « Production interne (stock) » du 15/12 : spéculoos 10 kg, palets bretons 21 kg (cookies 32 kg à préciser)
