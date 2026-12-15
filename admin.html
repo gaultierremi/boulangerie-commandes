@@ -211,10 +211,11 @@ function taskBlock(tasks, print) {
 function productSheets(rows, print) {
   if (!rows.length) return '';
   const users = {}; for (const [pid] of rows) for (const r of (P(pid)?.recipe_items || [])) (users[r.ingredient_id] = users[r.ingredient_id] || new Set()).add(pid);
+  const shared = new Set(); for (const id of Object.keys(planDay(directIngredients(rows), 0).lev)) for (const x of PARTS(id)) shared.add(x.part_id);
   const list = B.sortProducts(rows.map(([pid, qn]) => ({ ...P(pid), qn })).filter(p => p.id));
   const line = (id, v) => { const c = ING(id); const ready = PARTS(id).length && LEAD(id) > 0; return `${h(c?.name)} <b>${fmtQty(v, c?.unit || 'g')}</b>${ready ? ' <span class="muted">(préparé avant)</span>' : ''}`; };
   return `<h3>Fiche par produit</h3><table class="${print ? '' : 'mini'}"><tbody>${list.map(p => { const y = +p.batch_yield || 1, f = ingQty(p, p.qn) / y;
-    const items = (p.recipe_items || []).map(r => { const v = f * r.qty, own = PARTS(r.ingredient_id).length && !LEAD(r.ingredient_id) && users[r.ingredient_id]?.size === 1;
+    const items = (p.recipe_items || []).map(r => { const v = f * r.qty, own = PARTS(r.ingredient_id).length && !LEAD(r.ingredient_id) && users[r.ingredient_id]?.size === 1 && !shared.has(r.ingredient_id);
       return own ? PARTS(r.ingredient_id).map(x => line(x.part_id, v * x.qty)).join(' · ') : line(r.ingredient_id, v); }).join(' · ');
     return `<tr><td>${print ? '☐ ' : ''}<b>${h(p.name)}</b> — ${num(withMargin(p, p.qn))} ${unitLbl(p)}<div style="font-size:13px;margin-top:2px">${items || '<span class="muted">recette à encoder</span>'}</div></td></tr>`; }).join('')}</tbody></table>`;
 }
