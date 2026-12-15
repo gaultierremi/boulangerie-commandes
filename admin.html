@@ -207,6 +207,17 @@ function taskBlock(tasks, print) {
     return `<tr><td>${print ? '☐ ' : ''}<b>${h(L?.name)}</b> — pour le ${h(longDate(t.fd))} (J-${t.d})${L?.prep_note ? `<div class="muted" style="font-size:13px">${h(L.prep_note)}</div>` : ''}<div class="muted" style="font-size:13px">${parts}</div></td><td class="n"><b>${fmtQty(t.q, 'g')}</b></td></tr>`; }).join('')}</tbody></table>`;
 }
 
+// Fiche produit par produit : ce qu'il faut pour chaque produit (préparations propres au produit dépliées d'un niveau)
+function productSheets(rows, print) {
+  if (!rows.length) return '';
+  const users = {}; for (const [pid] of rows) for (const r of (P(pid)?.recipe_items || [])) (users[r.ingredient_id] = users[r.ingredient_id] || new Set()).add(pid);
+  const list = B.sortProducts(rows.map(([pid, qn]) => ({ ...P(pid), qn })).filter(p => p.id));
+  const line = (id, v) => { const c = ING(id); const ready = PARTS(id).length && LEAD(id) > 0; return `${h(c?.name)} <b>${fmtQty(v, c?.unit || 'g')}</b>${ready ? ' <span class="muted">(préparé avant)</span>' : ''}`; };
+  return `<h3>Fiche par produit</h3><table class="${print ? '' : 'mini'}"><tbody>${list.map(p => { const y = +p.batch_yield || 1, f = ingQty(p, p.qn) / y;
+    const items = (p.recipe_items || []).map(r => { const v = f * r.qty, own = PARTS(r.ingredient_id).length && !LEAD(r.ingredient_id) && users[r.ingredient_id]?.size === 1;
+      return own ? PARTS(r.ingredient_id).map(x => line(x.part_id, v * x.qty)).join(' · ') : line(r.ingredient_id, v); }).join(' · ');
+    return `<tr><td>${print ? '☐ ' : ''}<b>${h(p.name)}</b> — ${num(withMargin(p, p.qn))} ${unitLbl(p)}<div style="font-size:13px;margin-top:2px">${items || '<span class="muted">recette à encoder</span>'}</div></td></tr>`; }).join('')}</tbody></table>`;
+}
 function levainBlock(rows) {
   const { lev, ready } = planDay(directIngredients(rows), 0);
   const readyHtml = Object.keys(ready).length ? `<h3>Déjà préparé les jours précédents — à vérifier</h3><table class="mini"><tbody>${Object.entries(ready).map(([id, v]) => `<tr><td>☐ <b>${h(ING(id)?.name)}</b> <span class="muted" style="font-size:13px">(préparé à J-${LEAD(id)})</span></td><td class="n"><b>${fmtQty(v, 'g')}</b></td></tr>`).join('')}</tbody></table>` : '';
@@ -222,8 +233,8 @@ function poleCard(k, rows, prep) {
   return `<div class="card pole"><h2>${h(pole?.name || 'Sans pôle')} <small>marge ${num(pole && pole.margin_pct != null ? pole.margin_pct : R.settings.safety_margin, 1)} %</small></h2>
   ${rows.length ? `<table class="mini"><thead><tr><th>Produit</th><th class="n">Commandé</th><th class="n">À produire</th><th class="n">Fournées</th></tr></thead><tbody>
   ${rows.map(([pid, qn]) => { const p = P(pid), qm = withMargin(p, qn), y = +p?.batch_yield || 1; return `<tr><td>${h(p?.name || '?')}${(p?.recipe_steps || []).filter(s => s.days_before === 0).map(s => `<div class="muted" style="font-size:13px">• ${h(s.label)}</div>`).join('')}</td><td class="n">${num(qn)} ${unitLbl(p)}</td><td class="n"><b>${num(qm)} ${unitLbl(p)}</b></td><td class="n">${y > 1 ? num(ingQty(p, qn) / y, 2) : '—'}</td></tr>`; }).join('')}</tbody></table>` : '<p class="muted">Rien à cuire pour ce jour.</p>'}
-  ${xaviWarn(rows)}${levainBlock(rows)}
-  ${Object.keys(ing).length ? `<h3>Matières premières à peser aujourd'hui (marge incluse)</h3><table class="mini"><tbody>${Object.entries(ing).sort((a, b) => (ING(a[0])?.name || '').localeCompare(ING(b[0])?.name || '')).map(([i, v]) => `<tr><td>${h(ING(i)?.name || '?')}</td><td class="n"><b>${fmtQty(v, ING(i)?.unit || 'g')}</b></td></tr>`).join('')}</tbody></table>` : rows.length ? '<p class="muted" style="font-size:14px">Recettes pas encore encodées : les matières premières apparaîtront ici.</p>' : ''}
+  ${xaviWarn(rows)}${levainBlock(rows)}${productSheets(rows, false)}
+  ${Object.keys(ing).length ? `<h3>Total des matières premières à sortir (marge incluse)</h3><table class="mini"><tbody>${Object.entries(ing).sort((a, b) => (ING(a[0])?.name || '').localeCompare(ING(b[0])?.name || '')).map(([i, v]) => `<tr><td>${h(ING(i)?.name || '?')}</td><td class="n"><b>${fmtQty(v, ING(i)?.unit || 'g')}</b></td></tr>`).join('')}</tbody></table>` : rows.length ? '<p class="muted" style="font-size:14px">Recettes pas encore encodées : les matières premières apparaîtront ici.</p>' : ''}
   ${taskBlock(aheadTasks(k), false)}
   ${prep.length ? `<h3>Étapes à lancer aujourd'hui pour les jours suivants</h3><ul>${prep.map(x => `<li><b>${h(x.s.label)}</b> — ${h(x.p.name)} (${num(withMargin(x.p, x.qn))} ${unitLbl(x.p)}) pour ${h(longDate(x.fd))}</li>`).join('')}</ul>` : ''}</div>`;
 }
@@ -243,8 +254,8 @@ function printProd() {
   document.getElementById('print').innerHTML = poleIds.map(k => { const rows = byPole[k] || [], ing = poleIngredients(rows);
     return `<div class="doc"><div class="head"><div><h1>${h(POLE(k)?.name || 'Sans pôle')}</h1>Retrait du ${h(longDate(pday))}</div><div>${h(R.settings.shop_name)}<br>Marge ${num(marginOf({ pole_id: k }), 1)} %</div></div>
     <table><thead><tr><th>Produit</th><th class="n">Commandé</th><th class="n">À produire</th><th class="n">Fournées</th><th>✓</th></tr></thead><tbody>${rows.map(([pid, qn]) => { const p = P(pid), qm = withMargin(p, qn), y = +p?.batch_yield || 1; return `<tr><td>${h(p?.name)}</td><td class="n">${num(qn)} ${unitLbl(p)}</td><td class="n"><b>${num(qm)} ${unitLbl(p)}</b></td><td class="n">${y > 1 ? num(ingQty(p, qn) / y, 2) : ''}</td><td>☐</td></tr>`; }).join('')}</tbody></table>
-    ${levainBlock(rows)}
-    ${Object.keys(ing).length ? `<h3>Matières premières à peser aujourd'hui</h3><table><tbody>${Object.entries(ing).map(([i, v]) => `<tr><td>${h(ING(i)?.name)}</td><td class="n">${fmtQty(v, ING(i)?.unit)}</td><td>☐</td></tr>`).join('')}</tbody></table>` : ''}
+    ${levainBlock(rows)}${productSheets(rows, true)}
+    ${Object.keys(ing).length ? `<h3>Total des matières premières à sortir</h3><table><tbody>${Object.entries(ing).map(([i, v]) => `<tr><td>${h(ING(i)?.name)}</td><td class="n">${fmtQty(v, ING(i)?.unit)}</td><td>☐</td></tr>`).join('')}</tbody></table>` : ''}
     ${taskBlock(aheadTasks(k), true)}
     ${prep.filter(x => (x.s.pole_id || x.p.pole_id || 0) === k).map(x => `<p>☐ <b>${h(x.s.label)}</b> — ${h(x.p.name)} (${num(withMargin(x.p, x.qn))} ${unitLbl(x.p)}) pour ${h(longDate(x.fd))}</p>`).join('')}</div>`; }).join('');
   setTimeout(() => window.print(), 50);
