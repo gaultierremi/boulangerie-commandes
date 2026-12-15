@@ -1,0 +1,25 @@
+-- v21 : miches gorgonzola-noix et olives vertes-origan ; tomate-comté à 0,90 HTVA (Céline/Kevin 15/12)
+begin;
+insert into ingredients (name,unit,prep_note) select 'Gorgonzola','g','' where not exists (select 1 from ingredients where name='Gorgonzola');
+insert into ingredients (name,unit,prep_note) select 'Origan (c. à soupe)','ml','1 c. à soupe = 15 ml' where not exists (select 1 from ingredients where name='Origan (c. à soupe)');
+insert into ingredients (name,unit,prep_note) select 'Pâte miche gorgonzola-noix','g','Grammes de pâte à miches de base ; garnitures ajoutées par kg de pâte' where not exists (select 1 from ingredients where name='Pâte miche gorgonzola-noix');
+delete from ingredient_parts where ingredient_id=(select id from ingredients where name='Pâte miche gorgonzola-noix');
+insert into ingredient_parts select (select id from ingredients where name='Pâte miche gorgonzola-noix'),(select id from ingredients where name='Pâte à miches'),1;
+insert into ingredient_parts select (select id from ingredients where name='Pâte miche gorgonzola-noix'),(select id from ingredients where name='Gorgonzola'),0.15;
+insert into ingredient_parts select (select id from ingredients where name='Pâte miche gorgonzola-noix'),(select id from ingredients where name='Noix'),0.1;
+insert into products (name,category,pole_id,unit,price,sort,active,batch_yield) select 'Miche gorgonzola-noix',m.category,m.pole_id,m.unit,0.90,31,true,1 from products m where m.name='Miche chorizo' and not exists (select 1 from products where name='Miche gorgonzola-noix');
+delete from recipe_items where product_id=(select id from products where name='Miche gorgonzola-noix');
+insert into recipe_items (product_id,ingredient_id,qty) select (select id from products where name='Miche gorgonzola-noix'),(select id from ingredients where name='Pâte miche gorgonzola-noix'),72.00;
+insert into client_prices (client_id,product_id,price) select cp.client_id,(select id from products where name='Miche gorgonzola-noix'),cp.price from client_prices cp join products m on m.id=cp.product_id and m.name='Miche chorizo' on conflict (client_id,product_id) do update set price=excluded.price;
+insert into ingredients (name,unit,prep_note) select 'Pâte miche olives vertes-origan','g','Grammes de pâte à miches de base ; garnitures ajoutées par kg de pâte' where not exists (select 1 from ingredients where name='Pâte miche olives vertes-origan');
+delete from ingredient_parts where ingredient_id=(select id from ingredients where name='Pâte miche olives vertes-origan');
+insert into ingredient_parts select (select id from ingredients where name='Pâte miche olives vertes-origan'),(select id from ingredients where name='Pâte à miches'),1;
+insert into ingredient_parts select (select id from ingredients where name='Pâte miche olives vertes-origan'),(select id from ingredients where name='Olives vertes'),0.2;
+insert into ingredient_parts select (select id from ingredients where name='Pâte miche olives vertes-origan'),(select id from ingredients where name='Origan (c. à soupe)'),0.015;
+insert into products (name,category,pole_id,unit,price,sort,active,batch_yield) select 'Miche olives vertes-origan',m.category,m.pole_id,m.unit,0.90,32,true,1 from products m where m.name='Miche chorizo' and not exists (select 1 from products where name='Miche olives vertes-origan');
+delete from recipe_items where product_id=(select id from products where name='Miche olives vertes-origan');
+insert into recipe_items (product_id,ingredient_id,qty) select (select id from products where name='Miche olives vertes-origan'),(select id from ingredients where name='Pâte miche olives vertes-origan'),75.00;
+insert into client_prices (client_id,product_id,price) select cp.client_id,(select id from products where name='Miche olives vertes-origan'),cp.price from client_prices cp join products m on m.id=cp.product_id and m.name='Miche chorizo' on conflict (client_id,product_id) do update set price=excluded.price;
+update products set price=0.90 where name='Miche tomate-comté';
+commit;
+select string_agg(p.name||' | '||p.price||' | '||p.active||' | clients '||(select string_agg(price::text,',') from client_prices where product_id=p.id)||' | '||coalesce((select string_agg(i.name||' '||r.qty,',') from recipe_items r join ingredients i on i.id=r.ingredient_id where r.product_id=p.id),'-'),' ### ' order by p.sort) from products p where p.name like 'Miche %' and p.active;
