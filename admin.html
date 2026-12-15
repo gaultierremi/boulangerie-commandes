@@ -366,8 +366,14 @@ async function cmdView() {
 }
 function bonHtml(o) {
   const c = C(o.client_id) || {};
-  const rows = o.order_items.map(it => { const p = P(it.product_id);
-    return `<tr><td>${h(p?.name || '?')}</td><td class="n"><b>${num(it.qty)}</b> ${unitLbl(p)}</td><td style="text-align:center">☐</td></tr>`; }).join('');
+  // un bloc par catégorie (Pains, Sucrés, Biscuits…), produits d'une même famille à la suite (Le Mi, Le Mi 1 kg…)
+  const qty = {}; for (const it of o.order_items) qty[it.product_id] = (qty[it.product_id] || 0) + +it.qty;
+  const list = B.sortProducts(Object.keys(qty).map(pid => P(pid) || { id: pid, name: '?', category: 'Autres' }));
+  let cat = null, rows = '';
+  for (const p of list) {
+    if (p.category !== cat) { cat = p.category; rows += `<tr><th colspan="3" style="text-align:left;background:#eee;font-size:14px;padding:6px 8px;border-top:2px solid #000">${h(cat || 'Autres')}</th></tr>`; }
+    rows += `<tr><td>${h(p.name)}</td><td class="n"><b>${num(qty[p.id])}</b> ${unitLbl(p)}</td><td style="text-align:center">☐</td></tr>`;
+  }
   return `<div class="doc"><div class="head"><div><h1>Bon de livraison</h1>Retrait du ${h(longDate(o.pickup_date))}</div>
    <div style="text-align:right"><b>${h(R.settings.shop_name)}</b><br>${h(R.settings.contact_phone || '')}<br>${h(R.settings.contact_email || '')}</div></div>
    <div><b>Client :</b> ${h(c.name || '')}${c.vat ? ' — TVA ' + h(c.vat) : ''}${c.address ? '<br>' + h(c.address) : ''}</div>
