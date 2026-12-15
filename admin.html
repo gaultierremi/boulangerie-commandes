@@ -45,7 +45,7 @@ const { sb, h, ymd, parse, longDate, dlText, eur, fmtQty, errText, toast, num } 
 const app = document.getElementById('app');
 const DAYS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
 let R = null;   // référentiel
-let tab = 'prod', pday = null, editP = null, asClient = null, draft = null, openPrices = null, searchQ = '';
+let tab = 'prod', pday = null, editP = null, asClient = null, draft = null, openPrices = null, searchQ = '', hist = null;
 let day = null, orders = [], future = [];
 const P = id => R.products.find(p => p.id === id), ING = id => R.ingredients.find(i => i.id === id), C = id => R.clients.find(c => c.id === id), POLE = id => R.poles.find(p => p.id === id);
 const siteUrl = () => location.href.replace(/admin\.html.*$/, '').replace(/[?#].*$/, '') + 'commande.html';
@@ -145,7 +145,7 @@ async function prodView() {
   }
   const poleIds = [...R.poles.map(p => p.id), 0].filter(k => byPole[k] || prep.some(x => (x.s.pole_id || x.p.pole_id || 0) === k) || aheadTasks(k).length);
   const pcs = Object.values(prod).reduce((a, b) => a + b, 0);
-  shell(`<div class="card">${dayBar()}
+  shell(`${vitrineBanner()}<div class="card">${dayBar()}
   <div class="row" style="margin-top:10px">${day.manual ? '<button class="btn" data-a="reopen">Rouvrir les commandes</button>' : day.locked ? '' : '<button class="btn wheat" data-a="close">Clôturer maintenant</button>'}
    <button class="btn" data-a="printprod">Imprimer les feuilles de production</button><button class="btn" data-a="copyrecap">Copier le récapitulatif</button></div>
   <div class="kpis"><div class="kpi"><b>${orders.length}</b><span>commandes</span></div><div class="kpi"><b>${num(pcs, 1)}</b><span>pièces / kg commandés</span></div><div class="kpi"><b>${num(R.settings.safety_margin, 1)} %</b><span>marge de sécurité</span></div></div></div>
@@ -284,12 +284,28 @@ function printProd() {
 }
 
 /* ---------- commandes & bons de livraison ---------- */
+/* ---------- vitrines des magasins (achalandage pour les clients sans commande) ---------- */
+const isVitrine = c => c?.kind === 'vitrine';
+function vitrineBanner() {
+  const vs = R.clients.filter(c => isVitrine(c) && c.active !== false); if (!vs.length) return '';
+  const st = c => { const o = orders.find(x => x.client_id === c.id); return o ? `<span class="pill open">saisie : ${o.order_items.length} produit${o.order_items.length > 1 ? 's' : ''}</span>` : '<span class="pill shut">pas encore saisie</span>'; };
+  return `<div class="card" style="border-left:4px solid var(--wheat,#c8a24a)"><b>Les commandes des pros sont là.</b> N'oubliez pas d'ajouter la production pour la vente en magasin, avant de lancer la production :
+  <div class="row" style="margin-top:8px">${vs.map(c => `<button class="btn sm" data-a="as" data-c="${h(c.id)}">${h(c.name)}</button> ${st(c)}`).join(' ')}</div></div>`;
+}
+// Suggestion : moyenne des dernières commandes du même jour de la semaine (sinon des dernières commandes)
+function suggestion() {
+  if (!hist || !hist.length) return null;
+  const dow = parse(pday).getDay(); let base = hist.filter(o => parse(o.pickup_date).getDay() === dow).slice(0, 4); if (!base.length) base = hist.slice(0, 4);
+  const sum = {}; for (const o of base) for (const it of o.order_items) sum[it.product_id] = (sum[it.product_id] || 0) + +it.qty;
+  const items = Object.entries(sum).map(([pid, q]) => { const p = P(pid); const v = q / base.length; return [pid, p?.unit === 'kg' ? Math.round(v * 2) / 2 : Math.round(v)]; }).filter(([, v]) => v > 0);
+  return items.length ? { items, n: base.length, same: parse(base[0].pickup_date).getDay() === dow } : null;
+}
 async function cmdView() {
   await loadDay();
   const ordered = new Set(orders.map(o => o.client_id));
-  const missing = R.clients.filter(c => c.active && !ordered.has(c.id));
+  const missing = R.clients.filter(c => c.active && !isVitrine(c) && !ordered.has(c.id));
   orders.sort((a, b) => (C(a.client_id)?.name || '').localeCompare(C(b.client_id)?.name || ''));
-  shell(`<div class="card">${dayBar()}<div class="row" style="margin-top:10px"><button class="btn main" data-a="printall" ${orders.length ? '' : 'disabled'}>Imprimer tous les bons de livraison (${orders.length})</button></div></div>
+  shell(`${vitrineBanner()}<div class="card">${dayBar()}<div class="row" style="margin-top:10px"><button class="btn main" data-a="printall" ${orders.length ? '' : 'disabled'}>Imprimer tous les bons de livraison (${orders.length})</button></div></div>
   <div class="card"><h3 style="margin-top:0">Commandes</h3>
   ${orders.map(o => { const tot = o.order_items.reduce((a, it) => a + it.qty * (it.unit_price ?? priceOf(o.client_id, it.product_id)), 0); return `<div class="cl"><header><span>${h(C(o.client_id)?.name || 'Client supprimé')}${o.updated_by === 'admin' ? ' <span class="muted">(saisie boulangerie)</span>' : ''}</span><span class="nowrap">${eur(tot)} HTVA</span></header>
    <div>${o.order_items.map(it => `<span class="nowrap">${num(it.qty)} × ${h(P(it.product_id)?.name || '?')}</span>`).join(' · ')}</div>${o.note ? `<div class="muted">« ${h(o.note)} »</div>` : ''}
@@ -318,6 +334,7 @@ function orderView() {
   const cats = [...new Set(list.map(p => p.category))];
   shell(`<button class="btn sm" data-a="back">← Retour</button>
   <div class="card" style="margin-top:14px"><h2>${h(cl?.name)} — ${h(longDate(pday))}</h2><p class="muted">Saisie par la boulangerie : possible même après la clôture. Prix appliqués : ceux de ce client.</p></div>
+  ${(() => { const sg = suggestion(); if (!sg || Object.values(draft.items).some(v => v > 0)) return ''; return `<div class="card" style="border-left:4px solid var(--wheat,#c8a24a)"><b>Suggestion</b> — ${sg.same ? `d'habitude, ce jour-là (moyenne des ${sg.n} derniers ${h(DAYS[parse(pday).getDay()])}s)` : `moyenne des ${sg.n} dernières commandes`}, vous prévoyez :<div style="margin:6px 0">${sg.items.map(([pid, v]) => `<span class="nowrap">${num(v)} × ${h(P(pid)?.name || '?')}</span>`).join(' · ')}</div><button class="btn sm" data-a="prefill">Oui, pré-remplir</button> <span class="muted" style="font-size:13px">Vous pourrez ajuster avant d'enregistrer.</span></div>`; })()}
   ${B.searchBox(searchQ)}
   ${cats.map(cat => `<div class="card" data-grp><h3 style="margin-top:0">${h(cat)}</h3>${list.filter(p => p.category === cat).map(p => { const st = p.unit === 'kg' ? 0.5 : 1; return `<div class="prod" data-n="${h(B.norm(p.name + ' ' + p.category))}"><div><b>${h(p.name)}</b><small>${eur(priceOf(asClient, p.id))} / ${unitLbl(p)}</small></div>
    <div class="step"><button data-a="dec" data-p="${h(p.id)}" data-s="${st}" aria-label="Moins">−</button><input type="number" min="0" step="${st}" inputmode="decimal" data-q="${h(p.id)}" value="${+draft.items[p.id] || 0}" aria-label="Quantité ${h(p.name)}"><button data-a="inc" data-p="${h(p.id)}" data-s="${st}" aria-label="Plus">+</button></div></div>`; }).join('')}</div>`).join('')}
@@ -462,9 +479,12 @@ document.addEventListener('click', async e => {
     if (a === 'copyrecap') { try { await navigator.clipboard.writeText(prodText()); toast('Récapitulatif copié'); } catch (err) { toast('Copie refusée par le navigateur'); } return; }
     if (a === 'printprod') return printProd();
     if (a === 'print1') { document.getElementById('print').innerHTML = bonHtml(orders.find(o => o.id === b.dataset.o)); return setTimeout(() => window.print(), 50); }
-    if (a === 'printall') { document.getElementById('print').innerHTML = orders.map(bonHtml).join(''); return setTimeout(() => window.print(), 50); }
+    if (a === 'printall') { document.getElementById('print').innerHTML = orders.filter(o => !isVitrine(C(o.client_id))).map(bonHtml).join(''); return setTimeout(() => window.print(), 50); }
     if (a === 'printqr') { document.getElementById('print').innerHTML = `<div class="doc" style="text-align:center"><h1 style="font-size:40px">Commandez en ligne</h1><p style="font-size:20px">${h(R.settings.shop_name)}</p><div style="width:110mm;margin:10mm auto">${qrSvg(siteUrl() + '?type=part')}</div><p style="font-size:18px">Scannez, créez votre compte, et retirez votre commande au magasin.</p></div>`; return setTimeout(() => window.print(), 50); }
-    if (a === 'as') { asClient = b.dataset.c; draft = null; return render(); }
+    if (a === 'as') { asClient = b.dataset.c; draft = null; hist = null;
+      try { hist = await q(sb.from('orders').select('pickup_date, order_items(product_id, qty)').eq('client_id', asClient).lt('pickup_date', pday).order('pickup_date', { ascending: false }).limit(12)); } catch (e) { hist = null; }
+      return render(); }
+    if (a === 'prefill') { const sg = suggestion(); if (sg) for (const [pid, v] of sg.items) draft.items[pid] = v; return render(); }
     if (a === 'back') { asClient = null; draft = null; return render(); }
     if (a === 'inc' || a === 'dec') { const p = b.dataset.p, v = Math.max(0, Math.round(((+draft.items[p] || 0) + (a === 'inc' ? 1 : -1) * (+b.dataset.s || 1)) * 1000) / 1000); draft.items[p] = v; app.querySelector(`[data-q="${CSS.escape(p)}"]`).value = v; return; }
     if (a === 'saveorder') {
