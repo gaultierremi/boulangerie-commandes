@@ -142,7 +142,7 @@ async function prodView() {
     const diff = Math.round((parse(fd) - parse(pday)) / 864e5); const fp = computeProd(list);
     for (const [pid, qn] of Object.entries(fp)) { const p = P(pid); for (const s of (p?.recipe_steps || [])) if (s.days_before === diff) prep.push({ fd, p, qn, s }); }
   }
-  const poleIds = [...R.poles.map(p => p.id), 0].filter(k => byPole[k] || prep.some(x => (x.s.pole_id || x.p.pole_id || 0) === k));
+  const poleIds = [...R.poles.map(p => p.id), 0].filter(k => byPole[k] || prep.some(x => (x.s.pole_id || x.p.pole_id || 0) === k) || aheadTasks(k).length);
   const pcs = Object.values(prod).reduce((a, b) => a + b, 0);
   shell(`<div class="card">${dayBar()}
   <div class="row" style="margin-top:10px">${day.manual ? '<button class="btn" data-a="reopen">Rouvrir les commandes</button>' : day.locked ? '' : '<button class="btn wheat" data-a="close">Clôturer maintenant</button>'}
@@ -174,13 +174,46 @@ function expandLevains(direct) {
   for (const [id, v] of Object.entries(direct)) add(id, v, 0);
   return { raw, lev };
 }
-function poleIngredients(rows) { return expandLevains(directIngredients(rows)).raw; }
+function poleIngredients(rows) { return planDay(directIngredients(rows), 0).raw; }
+// Délai des préparations (colonne ingredients.lead_days) : 0 = le jour même, 1 = la veille, 2 = l'avant-veille…
+const LEAD = id => +(ING(id)?.lead_days || 0);
+// Plan du jour pour un décalage d : on fabrique les préparations dont le délai = d, on s'arrête sur celles faites avant (délai > d)
+function planDay(direct, d) {
+  const raw = {}, lev = {}, ready = {};
+  const add = (id, v, depth) => { const ps = PARTS(id);
+    if (!ps.length || depth > 6) { raw[id] = (raw[id] || 0) + v; return; }
+    if (LEAD(id) > d) { ready[id] = (ready[id] || 0) + v; return; }
+    lev[id] = (lev[id] || 0) + v; for (const x of ps) add(x.part_id, v * x.qty, depth + 1); };
+  for (const [id, v] of Object.entries(direct)) add(id, v, 0);
+  return { raw, lev, ready };
+}
+// Préparations à lancer aujourd'hui pour les retraits des jours suivants (par pôle)
+function aheadTasks(k) {
+  const out = []; const fByDate = {};
+  for (const o of future) (fByDate[o.pickup_date] = fByDate[o.pickup_date] || []).push(o);
+  for (const [fd, list] of Object.entries(fByDate)) {
+    const d = Math.round((parse(fd) - parse(pday)) / 864e5); if (d < 1) continue;
+    const rows = Object.entries(computeProd(list)).filter(([pid]) => (P(pid)?.pole_id || 0) === k);
+    if (!rows.length) continue;
+    const all = expandLevains(directIngredients(rows)).lev;
+    for (const [id, q] of Object.entries(all)) if (LEAD(id) === d) out.push({ fd, d, id, q });
+  }
+  return out;
+}
+function taskBlock(tasks, print) {
+  if (!tasks.length) return '';
+  return `<h3>À préparer aujourd'hui pour les jours suivants</h3><table class="${print ? '' : 'mini'}"><tbody>${tasks.map(t => { const L = ING(t.id);
+    const parts = PARTS(t.id).map(x => { const c = ING(x.part_id), v = t.q * x.qty; return `${h(c?.name)} ${fmtQty(v, c?.unit || 'g')}${PARTS(x.part_id).length && LEAD(x.part_id) > t.d ? ' (déjà prêt)' : ''}`; }).join(' · ');
+    return `<tr><td>${print ? '☐ ' : ''}<b>${h(L?.name)}</b> — pour le ${h(longDate(t.fd))} (J-${t.d})${L?.prep_note ? `<div class="muted" style="font-size:13px">${h(L.prep_note)}</div>` : ''}<div class="muted" style="font-size:13px">${parts}</div></td><td class="n"><b>${fmtQty(t.q, 'g')}</b></td></tr>`; }).join('')}</tbody></table>`;
+}
+
 function levainBlock(rows) {
-  const { lev } = expandLevains(directIngredients(rows));
-  const ids = Object.keys(lev); if (!ids.length) return '';
+  const { lev, ready } = planDay(directIngredients(rows), 0);
+  const readyHtml = Object.keys(ready).length ? `<h3>Déjà préparé les jours précédents — à vérifier</h3><table class="mini"><tbody>${Object.entries(ready).map(([id, v]) => `<tr><td>☐ <b>${h(ING(id)?.name)}</b> <span class="muted" style="font-size:13px">(préparé à J-${LEAD(id)})</span></td><td class="n"><b>${fmtQty(v, 'g')}</b></td></tr>`).join('')}</tbody></table>` : '';
+  const ids = Object.keys(lev); if (!ids.length) return readyHtml;
   const order = id => (PARTS(id).some(x => PARTS(x.part_id).some(y => PARTS(y.part_id).length)) ? 0 : PARTS(id).some(x => PARTS(x.part_id).length) ? 1 : 2);
   ids.sort((a, b) => order(b) - order(a));
-  return `<h3>Levains et préparations de base</h3><table class="mini"><tbody>${ids.map(id => { const L = ING(id);
+  return readyHtml + `<h3>Levains et préparations du jour</h3><table class="mini"><tbody>${ids.map(id => { const L = ING(id);
     return `<tr><td><b>${h(L?.name)}</b>${L?.prep_note ? `<div class="muted" style="font-size:13px">${h(L.prep_note)}</div>` : ''}<div class="muted" style="font-size:13px">${PARTS(id).map(x => `${h(ING(x.part_id)?.name)} ${fmtQty(lev[id] * x.qty, ING(x.part_id)?.unit || 'g')}`).join(' · ')}</div></td><td class="n"><b>${fmtQty(lev[id], 'g')}</b></td></tr>`; }).join('')}</tbody></table>`;
 }
 function poleCard(k, rows, prep) {
@@ -190,8 +223,9 @@ function poleCard(k, rows, prep) {
   ${rows.length ? `<table class="mini"><thead><tr><th>Produit</th><th class="n">Commandé</th><th class="n">À produire</th><th class="n">Fournées</th></tr></thead><tbody>
   ${rows.map(([pid, qn]) => { const p = P(pid), qm = withMargin(p, qn), y = +p?.batch_yield || 1; return `<tr><td>${h(p?.name || '?')}${(p?.recipe_steps || []).filter(s => s.days_before === 0).map(s => `<div class="muted" style="font-size:13px">• ${h(s.label)}</div>`).join('')}</td><td class="n">${num(qn)} ${unitLbl(p)}</td><td class="n"><b>${num(qm)} ${unitLbl(p)}</b></td><td class="n">${y > 1 ? num(ingQty(p, qn) / y, 2) : '—'}</td></tr>`; }).join('')}</tbody></table>` : '<p class="muted">Rien à cuire pour ce jour.</p>'}
   ${xaviWarn(rows)}${levainBlock(rows)}
-  ${Object.keys(ing).length ? `<h3>Matières premières (marge incluse, levains compris)</h3><table class="mini"><tbody>${Object.entries(ing).sort((a, b) => (ING(a[0])?.name || '').localeCompare(ING(b[0])?.name || '')).map(([i, v]) => `<tr><td>${h(ING(i)?.name || '?')}</td><td class="n"><b>${fmtQty(v, ING(i)?.unit || 'g')}</b></td></tr>`).join('')}</tbody></table>` : rows.length ? '<p class="muted" style="font-size:14px">Recettes pas encore encodées : les matières premières apparaîtront ici.</p>' : ''}
-  ${prep.length ? `<h3>À lancer aujourd'hui pour les jours suivants</h3><ul>${prep.map(x => `<li><b>${h(x.s.label)}</b> — ${h(x.p.name)} (${num(withMargin(x.p, x.qn))} ${unitLbl(x.p)}) pour ${h(longDate(x.fd))}</li>`).join('')}</ul>` : ''}</div>`;
+  ${Object.keys(ing).length ? `<h3>Matières premières à peser aujourd'hui (marge incluse)</h3><table class="mini"><tbody>${Object.entries(ing).sort((a, b) => (ING(a[0])?.name || '').localeCompare(ING(b[0])?.name || '')).map(([i, v]) => `<tr><td>${h(ING(i)?.name || '?')}</td><td class="n"><b>${fmtQty(v, ING(i)?.unit || 'g')}</b></td></tr>`).join('')}</tbody></table>` : rows.length ? '<p class="muted" style="font-size:14px">Recettes pas encore encodées : les matières premières apparaîtront ici.</p>' : ''}
+  ${taskBlock(aheadTasks(k), false)}
+  ${prep.length ? `<h3>Étapes à lancer aujourd'hui pour les jours suivants</h3><ul>${prep.map(x => `<li><b>${h(x.s.label)}</b> — ${h(x.p.name)} (${num(withMargin(x.p, x.qn))} ${unitLbl(x.p)}) pour ${h(longDate(x.fd))}</li>`).join('')}</ul>` : ''}</div>`;
 }
 function prodText() {
   const { byPole, prep, poleIds } = prodView.data;
@@ -210,7 +244,8 @@ function printProd() {
     return `<div class="doc"><div class="head"><div><h1>${h(POLE(k)?.name || 'Sans pôle')}</h1>Retrait du ${h(longDate(pday))}</div><div>${h(R.settings.shop_name)}<br>Marge ${num(marginOf({ pole_id: k }), 1)} %</div></div>
     <table><thead><tr><th>Produit</th><th class="n">Commandé</th><th class="n">À produire</th><th class="n">Fournées</th><th>✓</th></tr></thead><tbody>${rows.map(([pid, qn]) => { const p = P(pid), qm = withMargin(p, qn), y = +p?.batch_yield || 1; return `<tr><td>${h(p?.name)}</td><td class="n">${num(qn)} ${unitLbl(p)}</td><td class="n"><b>${num(qm)} ${unitLbl(p)}</b></td><td class="n">${y > 1 ? num(ingQty(p, qn) / y, 2) : ''}</td><td>☐</td></tr>`; }).join('')}</tbody></table>
     ${levainBlock(rows)}
-    ${Object.keys(ing).length ? `<h3>Matières premières (levains compris)</h3><table><tbody>${Object.entries(ing).map(([i, v]) => `<tr><td>${h(ING(i)?.name)}</td><td class="n">${fmtQty(v, ING(i)?.unit)}</td><td>☐</td></tr>`).join('')}</tbody></table>` : ''}
+    ${Object.keys(ing).length ? `<h3>Matières premières à peser aujourd'hui</h3><table><tbody>${Object.entries(ing).map(([i, v]) => `<tr><td>${h(ING(i)?.name)}</td><td class="n">${fmtQty(v, ING(i)?.unit)}</td><td>☐</td></tr>`).join('')}</tbody></table>` : ''}
+    ${taskBlock(aheadTasks(k), true)}
     ${prep.filter(x => (x.s.pole_id || x.p.pole_id || 0) === k).map(x => `<p>☐ <b>${h(x.s.label)}</b> — ${h(x.p.name)} (${num(withMargin(x.p, x.qn))} ${unitLbl(x.p)}) pour ${h(longDate(x.fd))}</p>`).join('')}</div>`; }).join('');
   setTimeout(() => window.print(), 50);
 }
@@ -333,8 +368,8 @@ function ingPane() {
   ${R.ingredients.map(i => `<tr><td><input class="i" data-ing="${h(i.id)}" data-k="name" value="${h(i.name)}"></td><td><select class="i" data-ing="${h(i.id)}" data-k="unit">${['g', 'ml', 'pièce'].map(u => `<option ${u === i.unit ? 'selected' : ''}>${u}</option>`).join('')}</select></td>
   <td><button class="btn sm del" data-a="deling" data-i="${h(i.id)}">Supprimer</button></td></tr>`).join('') || '<tr><td colspan="3" class="muted">Aucun ingrédient pour l\'instant.</td></tr>'}</tbody></table>
   <button class="btn main" data-a="newing" style="margin-top:14px">+ Ajouter un ingrédient</button></div>
-  ${R.ingredients.filter(i => PARTS(i.id).length).length ? `<div class="card"><h2>Levains et préparations de base</h2><p class="muted">Composition pour 1 kg. Dans la production, chaque préparation est dépliée jusqu'aux matières premières.</p><table class="mini"><tbody>
-  ${R.ingredients.filter(i => PARTS(i.id).length).map(i => `<tr><td><b>${h(i.name)}</b>${i.prep_note ? `<div class="muted" style="font-size:13px">${h(i.prep_note)}</div>` : ''}</td><td>${PARTS(i.id).map(x => `${h(ING(x.part_id)?.name)} ${fmtQty(x.qty * 1000, ING(x.part_id)?.unit || 'g')}`).join('<br>')}</td></tr>`).join('')}</tbody></table></div>` : ''}`;
+  ${R.ingredients.filter(i => PARTS(i.id).length).length ? `<div class="card"><h2>Levains et préparations de base</h2><p class="muted">Composition pour 1 kg. Dans la production, chaque préparation est dépliée jusqu'aux matières premières. Le délai indique quel jour elle apparaît sur la feuille : une préparation « J-2 » sort sur la feuille de l'avant-veille, et le jour J elle est seulement rappelée.</p><table class="mini"><tbody>
+  ${R.ingredients.filter(i => PARTS(i.id).length).map(i => `<tr><td><b>${h(i.name)}</b>${i.prep_note ? `<div class="muted" style="font-size:13px">${h(i.prep_note)}</div>` : ''}<div style="margin-top:6px"><label class="muted" style="font-size:13px">À préparer : <select class="i" style="width:auto;display:inline-block;padding:2px 6px" data-ing="${h(i.id)}" data-k="lead_days">${[[0, 'le jour même'], [1, 'la veille (J-1)'], [2, 'l\'avant-veille (J-2)'], [3, 'J-3']].map(([v, l]) => `<option value="${v}" ${+(i.lead_days || 0) === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label></div></td><td>${PARTS(i.id).map(x => `${h(ING(x.part_id)?.name)} ${fmtQty(x.qty * 1000, ING(x.part_id)?.unit || 'g')}`).join('<br>')}</td></tr>`).join('')}</tbody></table></div>` : ''}`;
 }
 
 /* ---------- clients & prix ---------- */
