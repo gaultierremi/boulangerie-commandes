@@ -1,0 +1,2 @@
+-- v33 (appliqué le 15/12) : Juste Leblanc 1 kg carré (copie du 1 kg) ; Prosta+ 1 kg masqué (n'existe pas) ;
+-- Grizzzli 1,5 kg = recette Grizzzli, 12 € TVAC (11,32 HTVA), batch_yield comme Le Paysan 1,5 kg (pâton ± 1,64 kg)
