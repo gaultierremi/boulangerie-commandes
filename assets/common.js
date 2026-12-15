@@ -62,7 +62,7 @@
   // Tri des produits : catégories dans l'ordre de la boulangerie, puis familles regroupées (toutes les miches ensemble…)
   const CAT_ORDER = ['Pains', 'Sucrés', 'Biscuits', 'Salés', 'Farines'];
   const catRank = c => { const i = CAT_ORDER.indexOf(c); return i < 0 ? 99 : i; };
-  const norm = s => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+  const norm = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   const FAM_SKIP = new Set(['petit', 'petite', 'petits', 'petites', 'mini', 'gros', 'grosse', 'grand', 'grande', 'part', 'de', 'du', 'des', 'la', 'le', 'les', 'l', 'au', 'aux']);
   const famKey = name => { const w = norm(name).replace(/[^a-z0-9]+/g, ' ').split(' ').filter(Boolean); return (w.find(x => !FAM_SKIP.has(x)) || w[0] || '').replace(/s$/, ''); };
   function sortProducts(list) {
