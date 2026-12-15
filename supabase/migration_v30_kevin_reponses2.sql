@@ -1,0 +1,3 @@
+-- v30 (appliqué le 15/12) : Level Complete (6200 + 500 d'eau pour 30) ; Baguette (1600 autolyse ; 175 bassinage, 59 sel, 12 levure, 400 levain baguette pour 2500 g de farine) ;
+-- Levain baguette = 400 levain de production + 600 T80 + 600 eau ; Paris 13e pain de 2 kg cuit (perte estimée 15 %, 2,35 kg de pâte) ;
+-- Pâte à focaccia la veille ; Babka 500 g de pâte crue (400 g cuit), babka au kg = 2,5 babkas. Especial Xavi décembre : 200 noix, 200 noisettes, 200 raisins pour 6 (dans admin.html).

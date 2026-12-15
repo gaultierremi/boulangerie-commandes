@@ -155,9 +155,9 @@ async function prodView() {
   prodView.data = { byPole, prep, poleIds };
 }
 /* Especial Xavi : pâte Paysan (dans la recette) + graines du mois, pour 6 pains (calendrier des pains surprises) */
-const XAVI_MIX = { lt: { 'Graines de lin': 250, 'Graines de tournesol': 250 }, ca: { "Flocons d'avoine": 150, 'Graines de courge': 150 }, ol: { 'Olives vertes': 300, 'Feta': 150, 'Origan': 13 } };
-const XAVI_MOIS = { 1: 'lt', 2: null, 3: null, 4: 'ca', 5: 'lt', 6: 'ol', 7: 'ol', 8: 'ol', 9: null, 10: null, 11: 'ca', 12: null };
-const XAVI_NOM = { 2: 'quinoa-avoine', 3: 'sésame', 9: 'quinoa-avoine', 10: 'sésame', 12: 'noix-noisettes-raisins' };
+const XAVI_MIX = { lt: { 'Graines de lin': 250, 'Graines de tournesol': 250 }, ca: { "Flocons d'avoine": 150, 'Graines de courge': 150 }, ol: { 'Olives vertes': 300, 'Feta': 150, 'Origan': 13 }, nnr: { 'Noix': 200, 'Noisettes': 200, 'Raisins secs': 200 } };
+const XAVI_MOIS = { 1: 'lt', 2: null, 3: null, 4: 'ca', 5: 'lt', 6: 'ol', 7: 'ol', 8: 'ol', 9: null, 10: null, 11: 'ca', 12: 'nnr' };
+const XAVI_NOM = { 2: 'quinoa-avoine', 3: 'sésame', 9: 'quinoa-avoine', 10: 'sésame' };
 const isXavi = p => /^especial xavi/i.test(p?.name || '');
 const xaviMonth = () => parse(pday).getMonth() + 1;
 function directIngredients(rows) {
