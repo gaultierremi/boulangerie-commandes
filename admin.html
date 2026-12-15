@@ -427,7 +427,7 @@ function clientsPane() {
   return `<div class="card"><h2>Clients</h2><p class="muted">Code et lien personnel : accès sans compte. Les clients peuvent aussi créer un compte (onglet Demandes). « Prix » : tarifs propres à ce client (sinon, prix de base du produit).</p>
   <table class="stack"><thead><tr><th>Nom</th><th>Type</th><th>Code</th><th>Actif</th><th></th></tr></thead><tbody>
   ${R.clients.map(c => `<tr><td><input class="i" data-cl="${h(c.id)}" data-k="name" value="${h(c.name)}"></td>
-  <td><select class="i" data-cl="${h(c.id)}" data-k="kind"><option value="pro" ${c.kind === 'pro' ? 'selected' : ''}>Pro</option><option value="part" ${c.kind === 'part' ? 'selected' : ''}>Particulier</option></select></td>
+  <td><select class="i" data-cl="${h(c.id)}" data-k="kind"><option value="pro" ${c.kind === 'pro' ? 'selected' : ''}>Pro</option><option value="part" ${c.kind === 'part' ? 'selected' : ''}>Particulier</option><option value="vitrine" ${c.kind === 'vitrine' ? 'selected' : ''}>Vitrine magasin</option></select></td>
   <td><input class="i" data-cl="${h(c.id)}" data-k="code" value="${h(c.code)}"></td>
   <td><select class="i" data-cl="${h(c.id)}" data-k="active"><option value="1" ${c.active ? 'selected' : ''}>Oui</option><option value="0" ${c.active ? '' : 'selected'}>Non</option></select></td>
   <td><div class="row" style="gap:6px"><button class="btn sm" data-a="prices" data-c="${h(c.id)}">Prix (${c.client_prices.length})</button><button class="btn sm" data-a="copylink" data-c="${h(c.id)}">Lien</button></div></td></tr>
