@@ -180,7 +180,7 @@ const xaviMonth = () => parse(pday).getMonth() + 1;
 function directIngredients(rows) {
   const ing = {};
   for (const [pid, qn, qv] of rows) { const p = P(pid); if (!p) continue; const qm = ingQty(p, qn, qv || 0), y = +p.batch_yield || 1; for (const r of p.recipe_items) ing[r.ingredient_id] = (ing[r.ingredient_id] || 0) + qm / y * r.qty;
-    if (isXavi(p)) { const mix = XAVI_MIX[XAVI_MOIS[xaviMonth()]]; if (mix) for (const [n, g] of Object.entries(mix)) { const i = R.ingredients.find(x => x.name === n); if (i) ing[i.id] = (ing[i.id] || 0) + qm / 6 * g; } } }
+    if (isXavi(p)) { const mix = XAVI_MIX[XAVI_MOIS[xaviMonth()]]; if (mix) for (const [n, g] of Object.entries(mix)) { const i = R.ingredients.find(x => x.name === n); if (i) ing[i.id] = (ing[i.id] || 0) + qm / (+p.batch_yield || 6) * g; } } }
   return ing;
 }
 function xaviWarn(rows) { return rows.some(([pid]) => isXavi(P(pid))) && !XAVI_MOIS[xaviMonth()] ? `<p style="color:var(--warn)">Especial Xavi : quantités des graines du mois (${XAVI_NOM[xaviMonth()]}) à encoder — non comptées.</p>` : ''; }
@@ -243,18 +243,18 @@ function stepTable(rows, print, opts = {}) {
   const groups = []; const bySig = {};
   for (const p of list) { const k = sig(p); if (!bySig[k]) { bySig[k] = { members: [], bread: isBread(p), xavi: isXavi(p) }; groups.push(bySig[k]); } bySig[k].members.push(p); }
   for (const g of groups) g.name = g.members.map(m => m.name).sort((a, b) => a.length - b.length)[0];
-  const doughPiece = p => p.recipe_items.filter(r => ['g', 'ml'].includes(ING(r.ingredient_id)?.unit)).reduce((a, r) => a + +r.qty, 0) / (+p.batch_yield || 1);
+  const doughPiece = p => (p.recipe_items.filter(r => ['g', 'ml'].includes(ING(r.ingredient_id)?.unit)).reduce((a, r) => a + +r.qty, 0) + (isXavi(p) ? Object.values(XAVI_MIX[XAVI_MOIS[xaviMonth()]] || {}).reduce((a, g) => a + g, 0) : 0)) / (+p.batch_yield || 1);
   const cell = (g, st) => { const acc = {};
     for (const p of g.members) { const f = ingQty(p, p.qn, p.qv) / (+p.batch_yield || 1); for (const r of p.recipe_items) if (stepOf(p, r) === st) acc[r.ingredient_id] = (acc[r.ingredient_id] || 0) + f * r.qty; }
     let warn = '';
-    if (st === 3 && g.xavi) { const mix = XAVI_MIX[XAVI_MOIS[xaviMonth()]]; if (mix) { for (const p of g.members) for (const [n, gr] of Object.entries(mix)) { const i = R.ingredients.find(x => x.name === n); if (i) acc[i.id] = (acc[i.id] || 0) + ingQty(p, p.qn, p.qv) / 6 * gr; } } else warn = '<tr><td colspan="2" style="color:#b45309">Graines du mois : à encoder</td></tr>'; }
+    if (st === 3 && g.xavi) { const mix = XAVI_MIX[XAVI_MOIS[xaviMonth()]]; if (mix) { for (const p of g.members) for (const [n, gr] of Object.entries(mix)) { const i = R.ingredients.find(x => x.name === n); if (i) acc[i.id] = (acc[i.id] || 0) + ingQty(p, p.qn, p.qv) / (+p.batch_yield || 6) * gr; } } else warn = '<tr><td colspan="2" style="color:#b45309">Graines du mois : à encoder</td></tr>'; }
     const items = Object.entries(acc).sort((a, b) => g.bread ? rank(a[0]) - rank(b[0]) : 0);
     if (!items.length && !warn) return '<span class="muted">—</span>';
     const tot = items.filter(([id]) => ING(id)?.unit === 'g').reduce((a, [, v]) => a + v, 0);
     return `<table style="width:100%;border:0;margin:0">${items.map(([id, v]) => `<tr><td style="border:0;padding:1px 0">${h(ING(id)?.name)}</td><td style="border:0;padding:1px 0 1px 6px;text-align:right;white-space:nowrap"><b>${fmtQty(v, ING(id)?.unit || 'g')}</b></td></tr>`).join('')}${warn}${g.bread && st === 3 && items.length > 1 ? `<tr><td style="border:0;border-top:1px solid #999">Mélange total</td><td style="border:0;border-top:1px solid #999;text-align:right;white-space:nowrap"><b>${fmtQty(tot, 'g')}</b></td></tr>` : ''}</table>`; };
   const division = g => `<table style="width:100%;border:0;margin:0">${g.members.map(p => p.unit === 'kg'
       ? `<tr><td style="border:0;padding:1px 0">☐ ${h(p.name)}</td><td style="border:0;text-align:right;white-space:nowrap"><b>${num(withMargin(p, p.qn, p.qv))} kg</b></td></tr>`
-      : `<tr><td style="border:0;padding:1px 0">☐ <b>${num(withMargin(p, p.qn, p.qv))} ×</b> ${h(p.name)}</td><td style="border:0;text-align:right;white-space:nowrap">pâton <b>${fmtQty(doughPiece(p), 'g')}</b></td></tr>`).join('')}</table>`;
+      : `<tr><td style="border:0;padding:1px 0">☐ <b>${num(withMargin(p, p.qn, p.qv))} ×</b> ${h(p.name)}</td><td style="border:0;text-align:right;white-space:nowrap">pâton <b>${fmtQty(Math.round(doughPiece(p)), 'g')}</b></td></tr>`).join('')}</table>`;
   const head = g => { const pcs = g.members.filter(p => p.unit !== 'kg').reduce((a, p) => a + withMargin(p, p.qn, p.qv), 0), kg = g.members.filter(p => p.unit === 'kg').reduce((a, p) => a + withMargin(p, p.qn, p.qv), 0);
     return `${h(g.members.length > 1 ? 'Pâte ' + g.name : g.name)}<div style="font-weight:400;font-size:13px">${pcs ? `${num(pcs)} pièce${pcs > 1 ? 's' : ''}` : ''}${pcs && kg ? ' + ' : ''}${kg ? `${num(kg)} kg` : ''}${g.members.length > 1 ? ` · ${g.members.length} formats` : ''}</div>`; };
   const out = [];
