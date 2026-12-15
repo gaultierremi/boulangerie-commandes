@@ -1,0 +1,2 @@
+-- v32 (appliqué le 15/12) : formats carrés « … carré » pour Juste Leblanc, Le Mi, Grizzzli, Tic & Tac, Prosta+, Level Complete
+-- = copie du produit rond (même recette, étapes, prix et prix clients). Même pâte : regroupés dans la même colonne, séparés à la division des pâtons.
