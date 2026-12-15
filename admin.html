@@ -15,34 +15,34 @@
 .qrbox svg{width:180px;height:180px;background:#fff;padding:8px;border-radius:8px}
 .lnk{font-size:13px;word-break:break-all}
 #print{display:none}
+/* Feuilles imprimables (cachées à l'écran, mesurées avant impression) */
+.doc{font:13px/1.45 Inter,sans-serif;color:#000;padding:10mm;box-sizing:border-box;background:#fff}
+.doc h1{font:700 28px Outfit,sans-serif;margin:0 0 4px}
+.doc table{width:100%;border-collapse:collapse;margin-top:10px}
+.doc th,.doc td{border-bottom:1px solid #999;padding:5px 4px;text-align:left;font-size:14px}
+.doc th{color:#000}
+.doc td.n,.doc th.n{text-align:right}
+.doc .head{display:flex;justify-content:space-between;gap:20px;margin-bottom:12px;font-size:14px}
+.doc .tot td{border:0;font-weight:600}
+.doc .sign{margin-top:28px;display:flex;justify-content:space-between}
+.doc h3{font:700 19px Inter,sans-serif;margin:18px 0 6px;padding-bottom:3px;border-bottom:2px solid #000;color:#000}
+.doc .muted{color:#444!important}
+.doc table.steps th,.doc table.steps td{border:1px solid #555;padding:5px 7px;font-size:13px;color:#000}
+.doc.land{width:281mm;padding:2mm 4mm}
+.doc.land table.steps td,.doc.land table.steps td td{font-size:15px;padding:5px 7px}
+.doc.land table.steps td td{padding:1px 0;border:0}
+.doc.land table.steps thead th{font-size:17px;background:#e6e6e6;color:#000;padding:7px}
+.doc.land table.steps tbody th{font-size:14px;background:#f2f2f2;color:#000;font-weight:700}
+.doc.land p{font-size:14px!important}
 @media print{
   body{background:#fff;color:#000}
   #app,.toast{display:none!important}
   #print{display:block}
-  .doc{page-break-after:always;font:13px/1.45 Inter,sans-serif;color:#000;padding:10mm}
+  .doc{page-break-after:always}
   .doc:last-child{page-break-after:auto}
-  .doc h1{font:700 22px Outfit,sans-serif;margin:0 0 4px}
-  .doc table{width:100%;border-collapse:collapse;margin-top:10px}
-  .doc th,.doc td{border-bottom:1px solid #999;padding:5px 4px;text-align:left}
-  .doc td.n,.doc th.n{text-align:right}
-  .doc .head{display:flex;justify-content:space-between;gap:20px;margin-bottom:12px}
-  .doc .tot td{border:0;font-weight:600}
-  .doc .sign{margin-top:28px;display:flex;justify-content:space-between}
-  .doc table.steps th,.doc table.steps td{border:1px solid #555;padding:5px 7px;font-size:13px;color:#000}
-  .doc h1{font-size:28px!important}
-  .doc h3{font:700 19px Inter,sans-serif;margin:18px 0 6px;padding-bottom:3px;border-bottom:2px solid #000;color:#000}
-  .doc .head{font-size:14px}
-  .doc table th,.doc table td{font-size:14px}
-  .doc table th{color:#000}
-  .doc .muted{color:#444!important}
   @page land{size:A4 landscape;margin:8mm}
-  .doc.land{page:land;padding:2mm 4mm}
+  .doc.land{page:land}
   .doc.land table.steps{page-break-inside:avoid;break-inside:avoid}
-  .doc.land table.steps td,.doc.land table.steps td td{font-size:16px;padding:6px 8px}
-  .doc.land table.steps td td{padding:2px 0;border:0}
-  .doc.land table.steps thead th{font-size:18px;background:#e6e6e6;color:#000;padding:8px}
-  .doc.land table.steps tbody th{font-size:15px;background:#f2f2f2;color:#000;font-weight:700}
-  .doc.land p{font-size:14px!important}
 }
 </style>
 </head>
@@ -299,8 +299,10 @@ function prodText() {
   return s;
 }
 function printProd() {
-  const land = (k, rows) => { const tabs = stepTable(rows, true, { per: 5, asArray: true }) || []; if (!tabs.length) return '';
+  const landDocs = (k, rows, per) => { const tabs = stepTable(rows, true, { per, asArray: true }) || []; if (!tabs.length) return '';
     return tabs.map((t, i) => `<div class="doc land"><div class="head"><div><h1>${h(POLE(k)?.name || 'Sans pôle')} — production par séquences</h1>Retrait du ${h(longDate(pday))} · tableau ${i + 1}/${tabs.length}</div><div>${h(R.settings.shop_name)}<br>Marge ${num(marginOf({ pole_id: k }), 1)} % incluse</div></div>${t}<p style="font-size:12px;margin-top:6px">Faire les séquences dans l'ordre : terminer la séquence 1 avant d'ajouter la séquence 2, etc. Cocher ☐ chaque produit quand il est terminé.</p></div>`).join(''); };
+  const land = (k, rows) => hasStepsIn(rows) ? `<div class="landwrap" data-k="${k}"></div>` : '';
+  const hasStepsIn = rows => rows.some(([pid]) => hasSteps(P(pid)));
   const { byPole, prep, poleIds } = prodView.data;
   document.getElementById('print').innerHTML = poleIds.map(k => { const rows = byPole[k] || [], ing = poleIngredients(rows);
     return `<div class="doc"><div class="head"><div><h1>${h(POLE(k)?.name || 'Sans pôle')}</h1>Retrait du ${h(longDate(pday))}</div><div>${h(R.settings.shop_name)}<br>Marge ${num(marginOf({ pole_id: k }), 1)} %</div></div>
@@ -309,6 +311,13 @@ function printProd() {
     
     ${taskBlock(aheadTasks(k), true)}
     ${prep.filter(x => (x.s.pole_id || x.p.pole_id || 0) === k).map(x => `<p>☐ <b>${h(x.s.label)}</b> — ${h(x.p.name)} (${num(withMargin(x.p, x.qn))} ${unitLbl(x.p)}) pour ${h(longDate(x.fd))}</p>`).join('')}</div>` + land(k, rows); }).join('');
+  // chaque tableau doit tenir sur UNE page A4 paysage : on réduit le nombre de colonnes, puis la taille si besoin
+  const pr = document.getElementById('print'); pr.style.cssText = 'display:block;position:absolute;left:-30000px;top:0';
+  const ruler = document.createElement('div'); ruler.style.height = '192mm'; pr.appendChild(ruler); const limit = ruler.offsetHeight; ruler.remove();
+  for (const w of pr.querySelectorAll('.landwrap')) { const k = isNaN(+w.dataset.k) ? w.dataset.k : +w.dataset.k, rows = byPole[k] || [];
+    for (const per of [5, 4, 3, 2, 1]) { w.innerHTML = landDocs(k, rows, per); if ([...w.querySelectorAll('.doc.land')].every(d => d.offsetHeight <= limit)) break; }
+    for (const d of w.querySelectorAll('.doc.land')) if (d.offsetHeight > limit) d.style.zoom = Math.max(0.6, limit / d.offsetHeight).toFixed(3); }
+  pr.style.cssText = '';
   setTimeout(() => window.print(), 50);
 }
 
