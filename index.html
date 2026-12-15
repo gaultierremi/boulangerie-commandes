@@ -38,147 +38,170 @@
   "priceRange": "€"
 }
 </script>
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,700&family=Work+Sans:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
-/* VOICE: chaleureux, artisan, de quartier ; IDEA: le sac à pain du fournil
-   PICTURE: une miche au levain grignée, posée sur la terre du jardin
-   COLOUR: blanc farine, brun croûte, vert potager, accent blé ; TYPE: DM Serif Display + Inter
-   LAYOUT: une affiche d'accueil, puis bandes pleine largeur alternées */
-:root{color-scheme:light;--bg:#fffdf9;--ink:#2b1a10;--mute:#6f5d50;--crust:#7a4320;--green:#3f5f32;--wheat:#e8b04a;--soft:#f4ede2;--line:#e6dccd}
-*{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 Inter,system-ui,sans-serif;overflow-x:clip}
-h1,h2,h3{font-family:'DM Serif Display',Georgia,serif;font-weight:400;line-height:1.05;margin:0;text-wrap:balance}
-a{color:var(--crust)}
-.band{padding:clamp(40px,7vw,96px) max(5vw,18px)}.wrap{max-width:1120px;margin:0 auto}
-.btn{display:inline-flex;align-items:center;min-height:48px;padding:0 22px;border-radius:999px;font-weight:600;text-decoration:none}
-@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+body{margin:0}
+a{color:#B4532A}a:hover{color:#8A3C1C}
+@keyframes rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+.rise{animation:rise .9s ease-out both}
+@media(max-width:760px){
+[style*="repeat(4, minmax"]{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+[style*="repeat(3, minmax"],[style*="repeat(12, minmax"]{grid-template-columns:1fr!important}
+[style*="grid-column: span"]{grid-column:auto!important}
+h1{font-size:46px!important}h2{font-size:34px!important}
+[style*="border-right: 3px"],[style*="border-right: 1px solid #C9CDBE"]{border-right:0!important}
+}
+img{max-width:100%}body{overflow-x:clip}
+#histoire img{width:0;min-width:0}
+@media(max-width:760px){[style*="flex: 1 1 4"]{flex-basis:100%!important;width:100%}#replay{top:auto!important;bottom:14px}}
+[data-picture-slot]{background-image:repeating-linear-gradient(135deg,rgba(255,255,255,.18) 0 12px,transparent 12px 24px)!important;font-size:14px;text-align:center;padding:12px;box-sizing:border-box}
+html{scroll-behavior:smooth}
 </style>
 </head>
 <body>
+<div id="intro" style="position:fixed;inset:0;z-index:200;background:#1d1611;overflow:hidden;cursor:pointer">
+<div style="position:absolute;inset:-60px;background:url(assets/video/intro_porte_poster.jpg?v=1) center/cover;filter:blur(30px) brightness(.45)"></div>
+<video id="vid" src="assets/video/intro_porte.mp4?v=1" poster="assets/video/intro_porte_poster.jpg?v=1" muted playsinline preload="auto" style="position:absolute;left:50%;top:0;height:100%;max-width:100%;transform:translateX(-50%);object-fit:cover;aspect-ratio:9/16;box-shadow:0 0 80px rgba(0,0,0,.6)"></video>
+<div id="hello" style="position:absolute;left:0;right:0;bottom:9vh;text-align:center;color:#FFF6EC;font-family:Fraunces,serif;transition:opacity .5s">
+<p style="margin:0;font-size:clamp(30px,5vw,54px);font-weight:600;text-shadow:0 2px 18px rgba(0,0,0,.7)">Au Four &amp; au Jardin</p>
+<button id="push" style="margin-top:18px;background:#B4532A;color:#fff;border:0;border-radius:999px;padding:15px 30px;font:600 17px 'Work Sans',sans-serif;cursor:pointer;box-shadow:0 8px 24px rgba(0,0,0,.35)">Poussez la porte</button>
+</div>
+<p id="welcome" style="position:absolute;inset:0;margin:0;display:flex;align-items:center;justify-content:center;color:#fff;font:600 clamp(40px,8vw,96px) Fraunces,serif;text-shadow:0 4px 30px rgba(0,0,0,.7);opacity:0;transition:opacity .8s;pointer-events:none">Bienvenue !</p>
+<button id="skip" style="position:absolute;top:16px;right:16px;background:rgba(0,0,0,.4);color:#fff;border:1px solid rgba(255,255,255,.4);border-radius:999px;padding:8px 14px;font:500 13px 'Work Sans',sans-serif;cursor:pointer">Passer</button>
+</div>
+<script>
+(function(){
+var I=document.getElementById('intro');var seen=false;try{seen=localStorage.getItem('afj_intro')==='1'}catch(e){}
+var forced=/[?&]intro/.test(location.search);
+function replayBtn(){var b=document.createElement('button');b.id='replay';b.textContent='Revoir l\u2019entr\u00e9e';b.style.cssText='position:fixed;right:14px;top:74px;z-index:150;background:rgba(43,33,24,.8);color:#fff;border:0;border-radius:999px;padding:8px 14px;font:500 13px Work Sans,sans-serif;cursor:pointer';b.onclick=function(){location.href=location.pathname+'?intro=1'};document.body.appendChild(b)}
+function mark(){try{localStorage.setItem('afj_intro','1')}catch(e){}}
+if(/[?&]sans-intro/.test(location.search)||(seen&&!forced)){I.remove();replayBtn();return}
+var V=document.getElementById('vid'),go=false,done=false;
+document.documentElement.style.overflow='hidden';
+function finish(){if(done)return;done=true;mark();document.getElementById('welcome').style.opacity=1;
+ setTimeout(function(){I.style.transition='opacity 1.2s';I.style.opacity=0;document.documentElement.style.overflow='';},1800);
+ setTimeout(function(){I.remove()},3200);}
+function open(){if(go)return;go=true;document.getElementById('hello').style.opacity=0;
+ var p=V.play();if(p&&p.catch)p.catch(finish);}
+V.addEventListener('ended',finish);
+document.getElementById('skip').addEventListener('click',function(e){e.stopPropagation();go=true;done=true;mark();I.remove();document.documentElement.style.overflow=''});
+I.addEventListener('click',open);
+})();
+</script>
+<div style="width: 100%; background: #F6EFE3; color: #2B2118; font-family: 'Work Sans', sans-serif; font-size: 17px; line-height: 1.6">
 
-<style>
-nav.top{position:sticky;top:0;z-index:5;background:rgba(255,253,249,.92);backdrop-filter:blur(6px);border-bottom:1px solid var(--line)}
-nav.top .wrap{display:flex;align-items:center;gap:18px;flex-wrap:wrap;padding:12px max(5vw,18px)}
-nav.top b{font:22px 'DM Serif Display',serif;flex:1;color:var(--crust)}
-nav.top a{text-decoration:none;font-weight:500;color:var(--ink)}
-.hero{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:clamp(24px,5vw,64px);align-items:center}
-.hero h1{font-size:clamp(42px,7vw,76px);color:var(--crust)}
-.hero p.lead{font-size:clamp(18px,2vw,21px);max-width:34em;color:var(--mute);margin:18px 0 26px}
-.cta{display:flex;gap:12px;flex-wrap:wrap}
-.cta .a{background:var(--crust);color:#fff}.cta .b{border:2px solid var(--green);color:var(--green)}
-.art{aspect-ratio:1/1;width:100%}
-.art svg{width:100%;height:100%;display:block}
-.loaf{transform-origin:50% 60%;animation:rise 1.6s ease-out both}
-@keyframes rise{from{transform:scale(.92) translateY(10px);opacity:0}to{transform:none;opacity:1}}
-@media(max-width:760px){.hero{grid-template-columns:1fr}.art{max-width:420px;margin:0 auto}nav.top .links{display:none}}
-</style>
-<nav class="top" aria-label="Navigation"><div class="wrap"><b>Au Four et au Jardin</b>
-  <span class="links" style="display:flex;gap:18px"><a href="#pain">Notre pain</a><a href="#histoire">L'histoire</a><a href="#pros">Professionnels</a><a href="#infos">Infos pratiques</a></span></div></nav>
+<nav style="border-bottom: 1px solid #E2D6C2; background: #F6EFE3">
+<div style="max-width: 1200px; margin: 0 auto; padding: 18px 32px; display: flex; align-items: center; gap: 28px; flex-wrap: wrap">
+<a href="./" style="font-family: Fraunces, serif; font-size: 26px; font-weight: 700; color: #2F4A34; text-decoration: none; flex: 1; min-width: 220px">Au Four <span style="color: #B4532A">&amp;</span> au Jardin</a>
+<div style="display: flex; gap: 24px; flex-wrap: wrap; font-weight: 500">
+<a href="#pains" style="color: #2B2118; text-decoration: none">Nos pains</a>
+<a href="#histoire" style="color: #2B2118; text-decoration: none">L'histoire</a>
+<a href="#infos" style="color: #2B2118; text-decoration: none">Infos pratiques</a>
+</div>
+<a href="#pros" style="color: #2F4A34; font-weight: 600; text-decoration: none">Espace pros</a>
+<a href="commande.html" style="background: #2F4A34; color: #F6EFE3; padding: 11px 20px; border-radius: 999px; text-decoration: none; font-weight: 600">Commander</a>
+</div>
+</nav>
 
-<header class="band"><div class="wrap hero">
-  <div>
-    <h1>Du pain au levain, fait à la main à Saint-Léonard</h1>
-    <p class="lead">Une boulangerie artisanale de quartier, rue Lamarck à Liège. Levain naturel et façonnage à la main, dans un fournil aménagé avec des matériaux chinés.</p>
-    <div class="cta"><a class="btn a" href="#infos">Nous trouver</a><a class="btn b" href="commande.html">Espace commandes</a></div>
-  </div>
-  <div class="art" aria-hidden="true">
-    <svg viewBox="0 0 400 400">
-      <defs>
-        <radialGradient id="crust" cx="45%" cy="35%" r="70%"><stop offset="0" stop-color="#d79a55"/><stop offset=".55" stop-color="#a8622c"/><stop offset="1" stop-color="#6e3a18"/></radialGradient>
-        <clipPath id="disc"><circle cx="200" cy="200" r="190"/></clipPath>
-        <linearGradient id="soil" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6b4a2f"/><stop offset="1" stop-color="#4a3220"/></linearGradient>
-      </defs>
-      <circle cx="200" cy="200" r="190" fill="#f4ede2"/>
-      <path d="M0 280 Q200 245 400 280 L400 400 L0 400Z" fill="url(#soil)" clip-path="url(#disc)"/>
-      <g fill="#3f5f32">
-        <path d="M70 285 q-6-40 10-62 q4 30-2 62z"/><path d="M84 286 q14-34 38-40 q-14 22-28 42z"/>
-        <path d="M318 284 q-10-46 8-70 q8 34 0 70z"/><path d="M330 285 q16-30 40-32 q-16 18-32 34z"/>
-        <path d="M300 286 q-22-26-44-26 q20 14 34 28z"/>
-      </g>
-      <g class="loaf">
-        <ellipse cx="200" cy="270" rx="142" ry="18" fill="#000" opacity=".18"/>
-        <path d="M62 250 C62 160 128 118 200 118 C272 118 338 160 338 250 C338 268 300 276 200 276 C100 276 62 268 62 250Z" fill="url(#crust)"/>
-        <path d="M118 170 Q200 140 282 170" stroke="#f3d29a" stroke-width="9" fill="none" stroke-linecap="round" opacity=".9"/>
-        <path d="M108 205 Q200 175 292 205" stroke="#f3d29a" stroke-width="9" fill="none" stroke-linecap="round" opacity=".8"/>
-        <path d="M118 238 Q200 212 282 238" stroke="#f3d29a" stroke-width="8" fill="none" stroke-linecap="round" opacity=".7"/>
-        <g fill="#fff7e6" opacity=".55"><circle cx="150" cy="150" r="2.5"/><circle cx="240" cy="140" r="2"/><circle cx="265" cy="190" r="2.5"/><circle cx="135" cy="225" r="2"/><circle cx="210" cy="222" r="2.5"/></g>
-      </g>
-      <g stroke="#e8b04a" stroke-width="4" stroke-linecap="round" fill="#e8b04a">
-        <path d="M345 120 L345 40" fill="none"/><ellipse cx="337" cy="58" rx="6" ry="11" transform="rotate(-25 337 58)"/><ellipse cx="353" cy="58" rx="6" ry="11" transform="rotate(25 353 58)"/>
-        <ellipse cx="337" cy="80" rx="6" ry="11" transform="rotate(-25 337 80)"/><ellipse cx="353" cy="80" rx="6" ry="11" transform="rotate(25 353 80)"/><ellipse cx="345" cy="40" rx="5" ry="10"/>
-      </g>
-    </svg>
-  </div>
-</div></header>
+<header style="max-width: 1200px; margin: 0 auto; padding: 72px 32px 64px; display: flex; flex-wrap: wrap; gap: 48px; align-items: center">
+<div class="rise" style="flex: 1 1 440px; min-width: 0">
+<p style="margin: 0 0 14px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; font-size: 13px; color: #B4532A">Boulangerie de quartier · Saint-Léonard, Liège</p>
+<h1 style="margin: 0; font-family: Fraunces, serif; font-weight: 600; font-size: 64px; line-height: 1.05; color: #2F4A34">Du pain au levain, pétri à la main, cuit au coin de la rue.</h1>
+<p style="margin: 22px 0 30px; font-size: 19px; color: #5A4A3C; max-width: 32em">Rue Lamarck, à Saint-Léonard, nous façonnons chaque jour des pains au levain naturel.</p>
+<div style="display: flex; gap: 14px; flex-wrap: wrap">
+<a href="commande.html" style="background: #B4532A; color: #fff; padding: 15px 26px; border-radius: 999px; text-decoration: none; font-weight: 600">Commander en ligne</a>
+<a href="#infos" style="border: 2px solid #2F4A34; color: #2F4A34; padding: 13px 24px; border-radius: 999px; text-decoration: none; font-weight: 600">Venir au comptoir</a>
+</div>
+</div>
+<div style="flex: 1 1 440px; min-width: 0; position: relative">
+<img src="assets/photos/devanture.jpg" alt="Devanture de la boulangerie, rue Lamarck" loading="lazy" style="width: 100%; aspect-ratio: 4 / 5; border-radius: 220px 220px 28px 28px;      font-weight: 500 object-fit: cover; display: block; box-sizing: border-box;">
+<p style="position: absolute; left: -18px; bottom: 36px; margin: 0; background: #F6EFE3; border: 2px solid #2B2118; padding: 10px 18px; border-radius: 14px; font-family: Fraunces, serif; font-style: italic; font-size: 20px; transform: rotate(-4deg)">Sorti du four ce matin</p>
+</div>
+</header>
 
-<style>
-.pain{background:var(--soft)}
-.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:22px;margin-top:30px}
-.col h3{font-size:26px;color:var(--green);margin-bottom:8px}
-.col p{margin:0;color:var(--mute)}
-.names{display:flex;flex-wrap:wrap;gap:10px;margin-top:30px;padding:0;list-style:none}
-.names li{background:var(--bg);border:1px solid var(--line);border-radius:999px;padding:8px 16px;font-weight:600;color:var(--crust)}
-h2{font-size:clamp(32px,4.5vw,48px);color:var(--crust)}
-</style>
-<section class="band pain" id="pain"><div class="wrap">
-  <h2>Notre pain</h2>
-  <div class="cols">
-    <div class="col"><h3>Le levain naturel</h3><p>Pas de raccourci : nos pains lèvent au levain, avec le temps qu'il faut. C'est ce qui leur donne leur goût, leur mie et leur conservation.</p></div>
-    <div class="col"><h3>Fait à la main</h3><p>Chaque pâte est pétrie, façonnée et enfournée par nos soins, dans notre fournil du quartier.</p></div>
-    <div class="col"><h3>Viennoiseries et douceurs</h3><p>Cramiques, brioches, babka, cookies, financiers… et selon la saison, quelques surprises sorties du four.</p></div>
-  </div>
-  <ul class="names" aria-label="Quelques-uns de nos pains"><li>Juste Leblanc</li><li>Le Mi</li><li>Le Paysan</li><li>Grizzzli</li><li>White Rabbit</li><li>Tic &amp; Tac</li><li>Prosta+</li><li>Level Complete</li><li>La Fermière</li><li>Le Fermier</li><li>Paris 13e</li><li>Baguette</li></ul>
-  <p style="color:var(--mute);margin-top:14px">Des noms qui intriguent ? Demandez-nous ce qu'il y a dedans au comptoir.</p>
-</div></section>
+<section style="background: #2F4A34; color: #F6EFE3">
+<div style="max-width: 1200px; margin: 0 auto; padding: 40px 32px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 32px">
+<div style="display: flex; gap: 16px; align-items: flex-start">
+<svg aria-hidden="true" width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="#E7C98F" stroke-width="1.6" stroke-linecap="round"><path d="M4 14c0-5 4-9 8-9s8 4 8 9v4H4z"/><path d="M9 9l1.5 2M13 8l1.5 2"/></svg>
+<div><h3 style="margin: 0 0 4px; font-family: Fraunces, serif; font-size: 22px">Levain naturel</h3><p style="margin: 0; color: #CFDACB">Pas de raccourci : le temps fait le goût, la mie et la conservation.</p></div>
+</div>
+<div style="display: flex; gap: 16px; align-items: flex-start">
+<svg aria-hidden="true" width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="#E7C98F" stroke-width="1.6" stroke-linecap="round"><path d="M7 11V5a1.5 1.5 0 013 0v5M10 10V4a1.5 1.5 0 013 0v6M13 10V5a1.5 1.5 0 013 0v7c0 4-2 7-6 7s-6-3-6-6l-1-3a1.5 1.5 0 012.6-1.4L7 12"/></svg>
+<div><h3 style="margin: 0 0 4px; font-family: Fraunces, serif; font-size: 22px">Fait à la main</h3><p style="margin: 0; color: #CFDACB">Pétri, façonné et enfourné par nos soins, ici dans le quartier.</p></div>
+</div>
+<div style="display: flex; gap: 16px; align-items: flex-start">
+<svg aria-hidden="true" width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="#E7C98F" stroke-width="1.6" stroke-linecap="round"><path d="M12 20V10M12 10c0-4 3-6 7-6 0 4-3 6-7 6zM12 13c0-3-2-5-6-5 0 3 2 5 6 5z"/></svg>
+<div><h3 style="margin: 0 0 4px; font-family: Fraunces, serif; font-size: 22px">Et un jardin</h3><p style="margin: 0; color: #CFDACB">Un projet de l'ASBL Viens ! pour partager les savoir-faire anciens.</p></div>
+</div>
+</div>
+</section>
 
-<style>
-.story{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(24px,5vw,64px);align-items:start}
-.story p{margin:0 0 16px}
-.quote{border-left:6px solid var(--wheat);padding:6px 0 6px 22px;font:clamp(22px,2.6vw,28px)/1.3 'DM Serif Display',serif;color:var(--green)}
-@media(max-width:760px){.story{grid-template-columns:1fr}}
-</style>
-<section class="band" id="histoire"><div class="wrap story">
-  <div><h2>Au four… et au jardin</h2>
-    <p class="quote" style="margin-top:24px">Faire du bon pain, et le faire avec le quartier.</p></div>
-  <div>
-    <p>Au Four et au Jardin, c'est l'histoire de Sarah et Kevon, qui faisaient leur pain eux-mêmes depuis des années avant d'ouvrir leur boulangerie artisanale dans le quartier Saint-Léonard, à Liège.</p>
-    <p>Le fournil a été aménagé à partir de matériaux chinés, et le projet, porté par l'ASBL Viens !, va au-delà du pain : partager et transmettre des savoir-faire anciens, de l'alimentation à l'habitat.</p>
-    <p>Aujourd'hui, notre pain se trouve au comptoir de la rue Lamarck et chez plusieurs épiceries, coopératives et restaurants de la région.</p>
-  </div>
-</div></section>
+<section id="pains" style="max-width: 1200px; margin: 0 auto; padding: 88px 32px">
+<div style="display: flex; justify-content: space-between; align-items: flex-end; gap: 24px; flex-wrap: wrap; margin-bottom: 36px">
+<h2 style="margin: 0; font-family: Fraunces, serif; font-size: 48px; color: #2F4A34; line-height: 1.1">Nos pains ont des prénoms</h2>
+<p style="margin: 0; max-width: 26em; color: #5A4A3C">Des noms qui intriguent ? C'est fait exprès. Demandez au comptoir ce qu'il y a dedans.</p>
+</div>
+<div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 24px">
+<div><img src="assets/photos/miche_grignee.jpg" alt="Miche au levain" loading="lazy" style="width: 100%; aspect-ratio: 1 / 1; border-radius: 20px;      object-fit: cover; display: block; box-sizing: border-box;"><h3 style="margin: 14px 0 2px; font-family: Fraunces, serif; font-size: 24px">Juste Leblanc</h3><p style="margin: 0; color: #5A4A3C; font-size: 15px">Demandez au comptoir ce qu'il y a dedans.</p></div>
+<div><img src="assets/photos/pain_tranche.jpg" alt="Pain tranché" loading="lazy" style="width: 100%; aspect-ratio: 1 / 1; border-radius: 20px;      object-fit: cover; display: block; box-sizing: border-box;"><h3 style="margin: 14px 0 2px; font-family: Fraunces, serif; font-size: 24px">Grizzzli</h3><p style="margin: 0; color: #5A4A3C; font-size: 15px">Demandez au comptoir ce qu'il y a dedans.</p></div>
+<div><img src="assets/photos/baguettes_tas.jpg" alt="Baguettes au levain" loading="lazy" style="width: 100%; aspect-ratio: 1 / 1; border-radius: 20px;      object-fit: cover; display: block; box-sizing: border-box;"><h3 style="margin: 14px 0 2px; font-family: Fraunces, serif; font-size: 24px">White Rabbit</h3><p style="margin: 0; color: #5A4A3C; font-size: 15px">Demandez au comptoir ce qu'il y a dedans.</p></div>
+<div><img src="assets/photos/miche_planche.jpg" alt="Miche sur planche Au Four et au Jardin" loading="lazy" style="width: 100%; aspect-ratio: 1 / 1; border-radius: 20px;      object-fit: cover; display: block; box-sizing: border-box;"><h3 style="margin: 14px 0 2px; font-family: Fraunces, serif; font-size: 24px">Le Paysan</h3><p style="margin: 0; color: #5A4A3C; font-size: 15px">Demandez au comptoir ce qu'il y a dedans.</p></div>
+</div>
+<p style="margin: 32px 0 0; display: flex; flex-wrap: wrap; gap: 10px">
+<span style="border: 1px solid #D8C7AA; border-radius: 999px; padding: 7px 16px; font-weight: 600; color: #B4532A">Le Mi</span>
+<span style="border: 1px solid #D8C7AA; border-radius: 999px; padding: 7px 16px; font-weight: 600; color: #B4532A">Tic &amp; Tac</span>
+<span style="border: 1px solid #D8C7AA; border-radius: 999px; padding: 7px 16px; font-weight: 600; color: #B4532A">Prosta+</span>
+<span style="border: 1px solid #D8C7AA; border-radius: 999px; padding: 7px 16px; font-weight: 600; color: #B4532A">Level Complete</span>
+<span style="border: 1px solid #D8C7AA; border-radius: 999px; padding: 7px 16px; font-weight: 600; color: #B4532A">La Fermière</span>
+<span style="border: 1px solid #D8C7AA; border-radius: 999px; padding: 7px 16px; font-weight: 600; color: #B4532A">Le Fermier</span>
+<span style="border: 1px solid #D8C7AA; border-radius: 999px; padding: 7px 16px; font-weight: 600; color: #B4532A">Paris 13e</span>
+<span style="border: 1px solid #D8C7AA; border-radius: 999px; padding: 7px 16px; font-weight: 600; color: #B4532A">Cramiques, brioches, babka, cookies…</span>
+</p>
+</section>
 
-<style>
-.pros{background:var(--green);color:#f4f1e8}
-.pros h2{color:#fff}.pros p{max-width:40em;color:#dfe6d6}
-.pros .btn{background:var(--wheat);color:#2b1a10;margin-top:10px}
-</style>
-<section class="band pros" id="pros"><div class="wrap">
-  <h2>Épiceries, restaurants, collectivités</h2>
-  <p>Vous voulez proposer notre pain ? Nos clients professionnels commandent en ligne quelques jours à l'avance et retrouvent leurs prix et leurs commandes habituelles.</p>
-  <a class="btn" href="commande.html?type=pro">Créer un compte professionnel</a>
-  <p style="margin-top:14px;font-size:15px">Déjà client ? <a href="commande.html" style="color:#fff">Accéder à l'espace commandes</a></p>
-</div></section>
+<section style="max-width: 1200px; margin: 0 auto; padding: 0 32px 88px"><div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px"><img src="assets/photos/ardoise_levain.jpg" alt="Ardoise : pain au levain naturel" loading="lazy" style="width: 100%; aspect-ratio: 1 / 1; object-fit: cover; display: block; border-radius: 20px"><img src="assets/photos/patons.jpg" alt="Pâtons farinés" loading="lazy" style="width: 100%; aspect-ratio: 1 / 1; object-fit: cover; display: block; border-radius: 20px"><img src="assets/photos/fournil_etageres.jpg" alt="Paniers et mur de briques" loading="lazy" style="width: 100%; aspect-ratio: 1 / 1; object-fit: cover; display: block; border-radius: 20px"><img src="assets/photos/boulanger.jpg" alt="Au fournil" loading="lazy" style="width: 100%; aspect-ratio: 1 / 1; object-fit: cover; display: block; border-radius: 20px"></div></section>
+<section id="histoire" style="background: #EFE4D2">
+<div style="max-width: 1200px; margin: 0 auto; padding: 88px 32px; display: flex; flex-wrap: wrap; gap: 56px; align-items: center">
+<img src="assets/photos/faconnage.jpg" alt="Mains autour des pains" loading="lazy" style="flex: 1 1 420px; aspect-ratio: 5 / 4; border-radius: 28px;      object-fit: cover; display: block; box-sizing: border-box;">
+<div style="flex: 1 1 420px; min-width: 0">
+<h2 style="margin: 0 0 18px; font-family: Fraunces, serif; font-size: 44px; color: #2F4A34; line-height: 1.1">Au four… et au jardin</h2>
+<p style="margin: 0 0 24px">Porté par l'ASBL Viens !, le projet va au-delà du pain : transmettre des savoir-faire anciens, de l'alimentation à l'habitat.</p>
+<p style="margin: 0; font-family: Fraunces, serif; font-style: italic; font-size: 26px; color: #B4532A; line-height: 1.3">« Faire du bon pain, et le faire avec le quartier. »</p>
+</div>
+</div>
+</section>
 
-<style>
-.info{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:22px;margin-top:26px}
-.card{background:var(--soft);border-radius:18px;padding:24px}
-.card h3{font-size:24px;color:var(--crust);margin-bottom:8px}
-.card p{margin:0}
-.nowrap{white-space:nowrap}
-footer{border-top:1px solid var(--line);padding:26px max(5vw,18px);color:var(--mute);font-size:15px}
-footer .wrap{display:flex;gap:16px;flex-wrap:wrap;justify-content:space-between}
-</style>
-<section class="band" id="infos"><div class="wrap">
-  <h2>Infos pratiques</h2>
-  <div class="info">
-    <div class="card"><h3>Adresse</h3><p>Rue Lamarck 57<br>4000 Liège<br>Quartier Saint-Léonard</p>
-      <p style="margin-top:12px"><a href="https://www.google.com/maps/search/?api=1&amp;query=Au%20Four%20et%20au%20Jardin%20Rue%20Lamarck%2057%20Li%C3%A8ge">Voir sur Google Maps</a></p></div>
-    <div class="card"><h3>Contact</h3><p>Téléphone : <a class="nowrap" href="tel:+32499826397">0499 82 63 97</a><br>E-mail : <a href="mailto:asblviens@outlook.com">asblviens@outlook.com</a></p></div>
-    <div class="card"><h3>Horaires</h3><p>Nos horaires d'ouverture sont indiqués sur notre fiche Google. En cas de doute, un petit coup de fil !</p></div>
-  </div>
-</div></section>
+<section id="pros" style="max-width: 1200px; margin: 0 auto; padding: 88px 32px">
+<div style="background: #B4532A; color: #FFF6EC; border-radius: 32px; padding: 56px; display: flex; flex-wrap: wrap; gap: 32px; align-items: center">
+<div style="flex: 1 1 480px; min-width: 0">
+<p style="margin: 0 0 10px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; font-size: 13px">Épiceries · restaurants · coopératives</p>
+<h2 style="margin: 0 0 12px; font-family: Fraunces, serif; font-size: 40px; line-height: 1.1">Notre pain sur votre comptoir</h2>
+<p style="margin: 0">Commandez en ligne jusqu'à 18 h l'avant-veille, retrouvez vos prix et vos commandes habituelles.</p>
+</div>
+<div style="display: flex; flex-direction: column; gap: 12px">
+<a href="commande.html?type=pro" style="background: #FFF6EC; color: #8A3C1C; padding: 15px 26px; border-radius: 999px; text-decoration: none; font-weight: 600; text-align: center">Ouvrir un compte pro</a>
+<a href="commande.html" style="color: #FFF6EC; text-align: center; font-weight: 500">Déjà client ? Commander</a>
+</div>
+</div>
+</section>
 
-<footer><div class="wrap"><span>© Au Four et au Jardin — Viens ! ASBL · Rue Lamarck 57, 4000 Liège</span><span><a href="commande.html">Espace commandes</a></span></div></footer>
+<section id="infos" style="max-width: 1200px; margin: 0 auto; padding: 0 32px 88px">
+<h2 style="margin: 0 0 28px; font-family: Fraunces, serif; font-size: 44px; color: #2F4A34">Passer nous voir</h2>
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px">
+<div style="background: #FFFBF4; border: 1px solid #E2D6C2; border-radius: 22px; padding: 26px"><h3 style="margin: 0 0 8px; font-family: Fraunces, serif; font-size: 24px; color: #B4532A">Adresse</h3><p style="margin: 0"><a href="https://maps.google.com/?q=Rue+Lamarck+57,+4000+Li%C3%A8ge" style="color:inherit">Rue Lamarck 57</a><br>4000 Liège (Saint-Léonard)</p></div>
+<div style="background: #FFFBF4; border: 1px solid #E2D6C2; border-radius: 22px; padding: 26px"><h3 style="margin: 0 0 8px; font-family: Fraunces, serif; font-size: 24px; color: #B4532A">Horaires</h3><p style="margin: 0">Horaires sur notre fiche Google — ou un petit coup de fil !</p></div>
+<div style="background: #FFFBF4; border: 1px solid #E2D6C2; border-radius: 22px; padding: 26px"><h3 style="margin: 0 0 8px; font-family: Fraunces, serif; font-size: 24px; color: #B4532A">Contact</h3><p style="margin: 0"><a href="tel:+32499826397" style="color:inherit">0499 82 63 97</a><br>asblviens@outlook.com</p></div>
+</div>
+</section>
+
+<footer style="background: #2B2118; color: #D8C7AA; font-size: 14px">
+<div style="max-width: 1200px; margin: 0 auto; padding: 28px 32px; display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap">
+<span>© Au Four et au Jardin — Viens ! ASBL</span>
+<span><a href="commande.html" style="color:inherit">Espace commandes</a></span>
+</div>
+</footer>
+</div>
+
 </body>
 </html>
