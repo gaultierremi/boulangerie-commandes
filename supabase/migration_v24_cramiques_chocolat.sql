@@ -1,0 +1,3 @@
+-- v24 (appliqué le 15/12) : cramiques chocolat = pâte à brioche + 150 g chocolat (à la place des raisins) + 150 g sucre perlé par kg de brioche
+-- Ingrédient « Chocolat cramique (type à préciser) » ; produits Gros (500 g) et Mini (90 g) cramique chocolat, même prix et prix clients que les cramiques raisin.
+-- Voir l'historique de la session pour le SQL exact (copie des parts de « Pâte à cramique » en remplaçant les raisins).
