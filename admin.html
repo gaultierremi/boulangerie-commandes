@@ -235,24 +235,35 @@ function stepTable(rows, print, opts = {}) {
   const isBread = p => p.category === 'Pains';
   const rank = id => { const n = ING(id)?.name || ''; return /^Farine/.test(n) ? 0 : /^Levain/.test(n) ? 1 : n === 'Eau' ? 2 : n === 'Eau de bassinage' ? 3 : n === 'Sel' ? 4 : 5; };
   const stepOf = (p, r) => r.step || (isBread(p) ? 3 : 1);
-  const cell = (p, st) => { const f = ingQty(p, p.qn, p.qv) / (+p.batch_yield || 1);
-    const items = p.recipe_items.filter(r => stepOf(p, r) === st).map(r => [r.ingredient_id, f * r.qty]).sort((a, b) => isBread(p) ? rank(a[0]) - rank(b[0]) : 0);
+  // même pâte (mêmes ingrédients, mêmes proportions, mêmes étapes) = une seule colonne ; on ne sépare qu'au moment de diviser les pâtons
+  const sig = p => { const tot = p.recipe_items.reduce((a, r) => a + +r.qty, 0) || 1; return (isXavi(p) ? 'xavi|' : '') + p.recipe_items.map(r => `${r.ingredient_id}:${stepOf(p, r)}:${(r.qty / tot).toFixed(3)}`).sort().join('|'); };
+  const groups = []; const bySig = {};
+  for (const p of list) { const k = sig(p); if (!bySig[k]) { bySig[k] = { members: [], bread: isBread(p), xavi: isXavi(p) }; groups.push(bySig[k]); } bySig[k].members.push(p); }
+  for (const g of groups) g.name = g.members.map(m => m.name).sort((a, b) => a.length - b.length)[0];
+  const doughPiece = p => p.recipe_items.filter(r => ['g', 'ml'].includes(ING(r.ingredient_id)?.unit)).reduce((a, r) => a + +r.qty, 0) / (+p.batch_yield || 1);
+  const cell = (g, st) => { const acc = {};
+    for (const p of g.members) { const f = ingQty(p, p.qn, p.qv) / (+p.batch_yield || 1); for (const r of p.recipe_items) if (stepOf(p, r) === st) acc[r.ingredient_id] = (acc[r.ingredient_id] || 0) + f * r.qty; }
     let warn = '';
-    if (st === 3 && isXavi(p)) { const mix = XAVI_MIX[XAVI_MOIS[xaviMonth()]]; if (mix) { for (const [n, g] of Object.entries(mix)) { const i = R.ingredients.find(x => x.name === n); if (i) items.push([i.id, ingQty(p, p.qn, p.qv) / 6 * g]); } } else warn = '<tr><td colspan="2" style="color:#b45309">Graines du mois : à encoder</td></tr>'; }
+    if (st === 3 && g.xavi) { const mix = XAVI_MIX[XAVI_MOIS[xaviMonth()]]; if (mix) { for (const p of g.members) for (const [n, gr] of Object.entries(mix)) { const i = R.ingredients.find(x => x.name === n); if (i) acc[i.id] = (acc[i.id] || 0) + ingQty(p, p.qn, p.qv) / 6 * gr; } } else warn = '<tr><td colspan="2" style="color:#b45309">Graines du mois : à encoder</td></tr>'; }
+    const items = Object.entries(acc).sort((a, b) => g.bread ? rank(a[0]) - rank(b[0]) : 0);
     if (!items.length && !warn) return '<span class="muted">—</span>';
     const tot = items.filter(([id]) => ING(id)?.unit === 'g').reduce((a, [, v]) => a + v, 0);
-    return `<table style="width:100%;border:0;margin:0">${items.map(([id, v]) => `<tr><td style="border:0;padding:1px 0">${h(ING(id)?.name)}</td><td style="border:0;padding:1px 0 1px 6px;text-align:right;white-space:nowrap"><b>${fmtQty(v, ING(id)?.unit || 'g')}</b></td></tr>`).join('')}${warn}${isBread(p) && st === 3 && items.length > 1 ? `<tr><td style="border:0;border-top:1px solid #999">Mélange total</td><td style="border:0;border-top:1px solid #999;text-align:right;white-space:nowrap"><b>${fmtQty(tot, 'g')}</b></td></tr>` : ''}</table>`; };
-  const head = p => { const y = +p.batch_yield || 1, nb = ingQty(p, p.qn, p.qv) / y; return `${print ? '☐ ' : ''}${num(withMargin(p, p.qn, p.qv))} ${p.unit === 'kg' ? 'kg' : '×'} ${h(p.name)}${y !== 1 || p.unit === 'kg' ? `<div style="font-weight:400;font-size:12px">${num(nb, 2)} recette${nb > 1 ? 's' : ''}</div>` : ''}`; };
-  const groups = [list.filter(isBread), list.filter(p => !isBread(p))].filter(g => g.length);
+    return `<table style="width:100%;border:0;margin:0">${items.map(([id, v]) => `<tr><td style="border:0;padding:1px 0">${h(ING(id)?.name)}</td><td style="border:0;padding:1px 0 1px 6px;text-align:right;white-space:nowrap"><b>${fmtQty(v, ING(id)?.unit || 'g')}</b></td></tr>`).join('')}${warn}${g.bread && st === 3 && items.length > 1 ? `<tr><td style="border:0;border-top:1px solid #999">Mélange total</td><td style="border:0;border-top:1px solid #999;text-align:right;white-space:nowrap"><b>${fmtQty(tot, 'g')}</b></td></tr>` : ''}</table>`; };
+  const division = g => `<table style="width:100%;border:0;margin:0">${g.members.map(p => p.unit === 'kg'
+      ? `<tr><td style="border:0;padding:1px 0">☐ ${h(p.name)}</td><td style="border:0;text-align:right;white-space:nowrap"><b>${num(withMargin(p, p.qn, p.qv))} kg</b></td></tr>`
+      : `<tr><td style="border:0;padding:1px 0">☐ <b>${num(withMargin(p, p.qn, p.qv))} ×</b> ${h(p.name)}</td><td style="border:0;text-align:right;white-space:nowrap">pâton <b>${fmtQty(doughPiece(p), 'g')}</b></td></tr>`).join('')}</table>`;
+  const head = g => { const pcs = g.members.filter(p => p.unit !== 'kg').reduce((a, p) => a + withMargin(p, p.qn, p.qv), 0), kg = g.members.filter(p => p.unit === 'kg').reduce((a, p) => a + withMargin(p, p.qn, p.qv), 0);
+    return `${h(g.members.length > 1 ? 'Pâte ' + g.name : g.name)}<div style="font-weight:400;font-size:13px">${pcs ? `${num(pcs)} pièce${pcs > 1 ? 's' : ''}` : ''}${pcs && kg ? ' + ' : ''}${kg ? `${num(kg)} kg` : ''}${g.members.length > 1 ? ` · ${g.members.length} formats` : ''}</div>`; };
   const out = [];
-  for (const g of groups) { const bread = isBread(g[0]);
-    for (let k = 0; k < g.length; k += per) { const ch = g.slice(k, k + per);
-      const steps = [...new Set(ch.flatMap(p => p.recipe_items.map(r => stepOf(p, r)).concat(isXavi(p) ? [3] : [])))].sort((a, b) => a - b);
-      out.push(`<table class="${print ? 'steps' : 'mini steps'}" style="font-size:13px;table-layout:fixed;width:100%;margin-bottom:10px"><thead><tr><th style="width:16%"></th>${ch.map(p => `<th style="text-align:left">${head(p)}</th>`).join('')}${'<th></th>'.repeat(per - ch.length)}</tr></thead><tbody>
-      ${steps.map(st => `<tr><th style="text-align:left;vertical-align:top">${bread ? STEP_LBL[st] || 'Séquence ' + st : 'Séquence ' + st}</th>${ch.map(p => `<td style="vertical-align:top">${cell(p, st)}</td>`).join('')}${'<td></td>'.repeat(per - ch.length)}</tr>`).join('')}
+  for (const bread of [true, false]) { const gs = groups.filter(g => g.bread === bread); if (!gs.length) continue;
+    for (let k = 0; k < gs.length; k += per) { const ch = gs.slice(k, k + per);
+      const steps = [...new Set(ch.flatMap(g => g.members.flatMap(p => p.recipe_items.map(r => stepOf(p, r)))).concat(ch.some(g => g.xavi) ? [3] : []))].sort((a, b) => a - b);
+      out.push(`<table class="${print ? 'steps' : 'mini steps'}" style="font-size:13px;table-layout:fixed;width:100%;margin-bottom:10px"><thead><tr><th style="width:16%"></th>${ch.map(g => `<th style="text-align:left">${head(g)}</th>`).join('')}</tr></thead><tbody>
+      ${steps.map(st => `<tr><th style="text-align:left;vertical-align:top">${bread ? STEP_LBL[st] || 'Séquence ' + st : 'Séquence ' + st}</th>${ch.map(g => `<td style="vertical-align:top">${cell(g, st)}</td>`).join('')}</tr>`).join('')}
+      <tr><th style="text-align:left;vertical-align:top">${bread ? 'Division des pâtons' : 'À sortir'}</th>${ch.map(g => `<td style="vertical-align:top">${division(g)}</td>`).join('')}</tr>
       </tbody></table>`); } }
   if (opts.asArray) return out;
-  return `<h3>Production par séquences</h3>${out.join('')}<p class="muted" style="font-size:12px">Chaque séquence se fait dans l'ordre : on termine la séquence 1 avant d'ajouter la séquence 2, etc. Marge de sécurité incluse.</p>`;
+  return `<h3>Production par séquences</h3>${out.join('')}<p class="muted" style="font-size:12px">Une colonne = une pâte. Faire les séquences dans l'ordre, puis diviser les pâtons selon la dernière ligne. Marge de sécurité incluse dans la pâte.</p>`;
 }
 // Fiche produit par produit : ce qu'il faut pour chaque produit (préparations propres au produit dépliées d'un niveau)
 function productSheets(rows, print) {
@@ -300,7 +311,7 @@ function prodText() {
 }
 function printProd() {
   const landDocs = (k, rows, per) => { const tabs = stepTable(rows, true, { per, asArray: true }) || []; if (!tabs.length) return '';
-    return tabs.map((t, i) => `<div class="doc land"><div class="head"><div><h1>${h(POLE(k)?.name || 'Sans pôle')} — production par séquences</h1>Retrait du ${h(longDate(pday))} · tableau ${i + 1}/${tabs.length}</div><div>${h(R.settings.shop_name)}<br>Marge ${num(marginOf({ pole_id: k }), 1)} % incluse</div></div>${t}<p style="font-size:12px;margin-top:6px">Faire les séquences dans l'ordre : terminer la séquence 1 avant d'ajouter la séquence 2, etc. Cocher ☐ chaque produit quand il est terminé.</p></div>`).join(''); };
+    return tabs.map((t, i) => `<div class="doc land"><div class="head"><div><h1>${h(POLE(k)?.name || 'Sans pôle')} — production par séquences</h1>Retrait du ${h(longDate(pday))} · tableau ${i + 1}/${tabs.length}</div><div>${h(R.settings.shop_name)}<br>Marge ${num(marginOf({ pole_id: k }), 1)} % incluse</div></div>${t}<p style="font-size:12px;margin-top:6px">Une colonne = une pâte. Faire les séquences dans l'ordre (terminer la séquence 1 avant d'ajouter la 2, etc.), puis diviser les pâtons selon la dernière ligne et cocher ☐ chaque format.</p></div>`).join(''); };
   const land = (k, rows) => hasStepsIn(rows) ? `<div class="landwrap" data-k="${k}"></div>` : '';
   const hasStepsIn = rows => rows.some(([pid]) => hasSteps(P(pid)));
   const { byPole, prep, poleIds } = prodView.data;
