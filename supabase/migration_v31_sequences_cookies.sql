@@ -1,0 +1,1 @@
+-- v31 (appliqué le 15/12) : séquences des cookies (fiche Kevin) : 1 cassonade/sucre/sel/beurre ; 2 œufs ; 3 farine/poudre à lever ; 4 chocolat ou noix-noisettes
