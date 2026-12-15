@@ -55,3 +55,6 @@ textarea.i{min-height:70px}
 .err{color:var(--warn);min-height:1.5em;margin:6px 0}
 .link{word-break:break-all;font-size:13px}
 .loading{opacity:.6;pointer-events:none}
+
+[hidden]{display:none!important}
+.psearch{position:sticky;top:8px;z-index:5;padding:10px 14px}

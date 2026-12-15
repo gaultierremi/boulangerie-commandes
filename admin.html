@@ -7,7 +7,7 @@
 <meta name="robots" content="noindex">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/style.css?v=3">
+<link rel="stylesheet" href="assets/style.css?v=4">
 <style>
 .badge{display:inline-block;min-width:22px;padding:0 6px;border-radius:999px;background:var(--warn);color:#fff;font-size:13px;line-height:22px;text-align:center;margin-left:6px}
 .pole{border-left:6px solid var(--wheat)}
@@ -37,14 +37,14 @@
 <script src="assets/vendor/supabase.js"></script>
 <script src="assets/vendor/qrcode.js?v=2"></script>
 <script src="assets/config.js"></script>
-<script src="assets/common.js?v=3"></script>
+<script src="assets/common.js?v=4"></script>
 <script>
 {
 const { sb, h, ymd, parse, longDate, dlText, eur, fmtQty, errText, toast, num } = B;
 const app = document.getElementById('app');
 const DAYS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
 let R = null;   // référentiel
-let tab = 'prod', pday = null, editP = null, asClient = null, draft = null, openPrices = null;
+let tab = 'prod', pday = null, editP = null, asClient = null, draft = null, openPrices = null, searchQ = '';
 let day = null, orders = [], future = [];
 const P = id => R.products.find(p => p.id === id), ING = id => R.ingredients.find(i => i.id === id), C = id => R.clients.find(c => c.id === id), POLE = id => R.poles.find(p => p.id === id);
 const siteUrl = () => location.href.replace(/admin\.html.*$/, '').replace(/[?#].*$/, '') + 'commande.html';
@@ -100,6 +100,7 @@ function shell(inner) {
   app.innerHTML = `<header class="top"><div class="wrap"><h1>${h(R.settings.shop_name)}</h1><span class="who">Administration</span>
    <button class="btn ghost sm" data-a="logout">Se déconnecter</button></div></header>
   <div class="band"><div class="wrap"><nav class="tabs">${T.map(([k, l]) => `<button data-a="tab" data-t="${k}" aria-current="${tab === k}">${l}</button>`).join('')}</nav>${inner}</div></div>`;
+  B.prodSearch(searchQ);
 }
 async function render() {
   if (asClient) return orderView();
@@ -242,12 +243,12 @@ function bonHtml(o) {
 function orderView() {
   const cl = C(asClient), o = orders.find(x => x.client_id === asClient);
   if (!draft) draft = { items: Object.fromEntries((o?.order_items || []).map(it => [it.product_id, +it.qty])), note: o?.note || '' };
-  const list = R.products.filter(p => p.active || draft.items[p.id]);
-  const CAT_ORDER = ['Pains', 'Sucrés', 'Biscuits', 'Salés', 'Farines'], rk = c => { const i = CAT_ORDER.indexOf(c); return i < 0 ? 99 : i; };
-  const cats = [...new Set(list.map(p => p.category))].sort((a, b) => rk(a) - rk(b) || a.localeCompare(b));
+  const list = B.sortProducts(R.products.filter(p => p.active || draft.items[p.id]));
+  const cats = [...new Set(list.map(p => p.category))];
   shell(`<button class="btn sm" data-a="back">← Retour</button>
   <div class="card" style="margin-top:14px"><h2>${h(cl?.name)} — ${h(longDate(pday))}</h2><p class="muted">Saisie par la boulangerie : possible même après la clôture. Prix appliqués : ceux de ce client.</p></div>
-  ${cats.map(cat => `<div class="card"><h3 style="margin-top:0">${h(cat)}</h3>${list.filter(p => p.category === cat).map(p => { const st = p.unit === 'kg' ? 0.5 : 1; return `<div class="prod"><div><b>${h(p.name)}</b><small>${eur(priceOf(asClient, p.id))} / ${unitLbl(p)}</small></div>
+  ${B.searchBox(searchQ)}
+  ${cats.map(cat => `<div class="card" data-grp><h3 style="margin-top:0">${h(cat)}</h3>${list.filter(p => p.category === cat).map(p => { const st = p.unit === 'kg' ? 0.5 : 1; return `<div class="prod" data-n="${h(B.norm(p.name + ' ' + p.category))}"><div><b>${h(p.name)}</b><small>${eur(priceOf(asClient, p.id))} / ${unitLbl(p)}</small></div>
    <div class="step"><button data-a="dec" data-p="${h(p.id)}" data-s="${st}" aria-label="Moins">−</button><input type="number" min="0" step="${st}" inputmode="decimal" data-q="${h(p.id)}" value="${+draft.items[p.id] || 0}" aria-label="Quantité ${h(p.name)}"><button data-a="inc" data-p="${h(p.id)}" data-s="${st}" aria-label="Plus">+</button></div></div>`; }).join('')}</div>`).join('')}
   <div class="card"><label class="f" for="note" style="margin-top:0">Remarque</label><textarea class="i" id="note" maxlength="500">${h(draft.note)}</textarea>
   <div class="row" style="margin-top:14px"><button class="btn main" data-a="saveorder">Enregistrer</button><button class="btn" data-a="back">Annuler</button></div></div>`);
@@ -272,10 +273,11 @@ function productsPane() {
   if (editP) return productEditor();
   return `<div class="card"><div class="row" style="justify-content:space-between"><h2>Produits</h2><button class="btn main" data-a="newp">+ Ajouter un produit</button></div>
   <p class="muted">Chaque produit appartient à un pôle. La recette se donne pour une fournée (indiquez combien de pièces ou de kg elle donne).</p>
-  ${R.poles.map(pl => { const list = R.products.filter(p => p.pole_id === pl.id); return list.length ? `<h3>${h(pl.name)}</h3>${list.map(prodRow).join('')}` : ''; }).join('')}
-  ${R.products.some(p => !p.pole_id) ? `<h3>Sans pôle</h3>${R.products.filter(p => !p.pole_id).map(prodRow).join('')}` : ''}</div>`;
+  </div>${B.searchBox(searchQ)}<div class="card">
+  ${R.poles.map(pl => { const list = B.sortProducts(R.products.filter(p => p.pole_id === pl.id)); return list.length ? `<div data-grp><h3>${h(pl.name)}</h3>${list.map(prodRow).join('')}</div>` : ''; }).join('')}
+  ${R.products.some(p => !p.pole_id) ? `<div data-grp><h3>Sans pôle</h3>${B.sortProducts(R.products.filter(p => !p.pole_id)).map(prodRow).join('')}</div>` : ''}</div>`;
 }
-const prodRow = p => `<div class="prod"><div><b>${h(p.name)}</b>${p.active ? '' : ' <span class="pill shut">masqué</span>'}<small>${h(p.category)} · ${eur(p.price)} HTVA / ${unitLbl(p)} · ${p.recipe_items.length ? p.recipe_items.length + ' ingrédients' : '<span style="color:var(--warn)">recette à encoder</span>'}</small></div><button class="btn sm" data-a="editp" data-p="${h(p.id)}">Modifier</button></div>`;
+const prodRow = p => `<div class="prod" data-n="${h(B.norm(p.name + ' ' + p.category))}"><div><b>${h(p.name)}</b>${p.active ? '' : ' <span class="pill shut">masqué</span>'}<small>${h(p.category)} · ${eur(p.price)} HTVA / ${unitLbl(p)} · ${p.recipe_items.length ? p.recipe_items.length + ' ingrédients' : '<span style="color:var(--warn)">recette à encoder</span>'}</small></div><button class="btn sm" data-a="editp" data-p="${h(p.id)}">Modifier</button></div>`;
 function productEditor() {
   const p = editP;
   return `<div class="card"><h2>${p.id ? 'Modifier : ' + h(p.name) : 'Nouveau produit'}</h2>
@@ -429,6 +431,7 @@ document.addEventListener('click', async e => {
 });
 document.addEventListener('input', e => {
   const t = e.target;
+  if (t.id === 'psearch') { searchQ = t.value; return B.prodSearch(searchQ); }
   if (asClient && t.dataset.q !== undefined) draft.items[t.dataset.q] = Math.max(0, +String(t.value).replace(',', '.') || 0);
   if (asClient && t.id === 'note') draft.note = t.value;
 });

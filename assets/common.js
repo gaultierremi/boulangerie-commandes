@@ -58,5 +58,27 @@
   };
   const num = (n, d = 3) => (+n || 0).toLocaleString('fr-BE', { maximumFractionDigits: d });
   const shortDate = ds => parse(ds).toLocaleDateString('fr-BE', { weekday: 'short', day: 'numeric', month: 'short' });
-  window.B = { sb, ready, h, pad, ymd, parse, longDate, shortDate, dlText, eur, left, fmtQty, errText, toast, store, num };
+
+  // Tri des produits : catégories dans l'ordre de la boulangerie, puis familles regroupées (toutes les miches ensemble…)
+  const CAT_ORDER = ['Pains', 'Sucrés', 'Biscuits', 'Salés', 'Farines'];
+  const catRank = c => { const i = CAT_ORDER.indexOf(c); return i < 0 ? 99 : i; };
+  const norm = s => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+  const FAM_SKIP = new Set(['petit', 'petite', 'petits', 'petites', 'mini', 'gros', 'grosse', 'grand', 'grande', 'part', 'de', 'du', 'des', 'la', 'le', 'les', 'l', 'au', 'aux']);
+  const famKey = name => { const w = norm(name).replace(/[^a-z0-9]+/g, ' ').split(' ').filter(Boolean); return (w.find(x => !FAM_SKIP.has(x)) || w[0] || '').replace(/s$/, ''); };
+  function sortProducts(list) {
+    const idx = new Map(list.map((p, i) => [p, i])), first = {};
+    for (const p of list) { const k = p.category + '|' + famKey(p.name), r = (+p.sort || 0) * 1e4 + idx.get(p); if (!(k in first) || r < first[k]) first[k] = r; }
+    const fk = p => p.category + '|' + famKey(p.name);
+    return [...list].sort((a, b) => catRank(a.category) - catRank(b.category) || a.category.localeCompare(b.category) || first[fk(a)] - first[fk(b)] || (+a.sort || 0) - (+b.sort || 0) || idx.get(a) - idx.get(b));
+  }
+  // Recherche : masque les produits dont le nom ne contient pas tous les mots tapés
+  function prodSearch(q) {
+    const words = norm(q).trim().split(/\s+/).filter(Boolean);
+    document.querySelectorAll('.prod[data-n]').forEach(el => { el.hidden = words.length > 0 && !words.every(w => el.dataset.n.includes(w)); });
+    document.querySelectorAll('[data-grp]').forEach(g => { g.hidden = words.length > 0 && !g.querySelector('.prod[data-n]:not([hidden])'); });
+    if (words.length) document.querySelectorAll('details.more').forEach(d => { d.open = true; });
+    const none = document.getElementById('psearch-none'); if (none) none.hidden = !words.length || !!document.querySelector('.prod[data-n]:not([hidden])');
+  }
+  const searchBox = (q, ph = 'Rechercher un produit (ex. : miche)') => `<div class="card psearch"><input class="i" type="search" id="psearch" value="${h(q)}" placeholder="${h(ph)}" aria-label="Rechercher un produit" autocomplete="off"><p class="muted" id="psearch-none" hidden style="margin:8px 0 0">Aucun produit ne correspond.</p></div>`;
+  window.B = { sb, ready, h, pad, ymd, parse, longDate, shortDate, dlText, eur, left, fmtQty, errText, toast, store, num, CAT_ORDER, catRank, norm, famKey, sortProducts, prodSearch, searchBox };
 })();
