@@ -1,0 +1,23 @@
+-- Migration v12 : Especial Xavi (pâte Paysan, graines du mois gérées dans l'admin) + pain au cacao
+begin;
+insert into ingredients (name,unit) select 'Olives vertes','g' where not exists (select 1 from ingredients where name='Olives vertes');
+insert into ingredients (name,unit) select 'Feta','g' where not exists (select 1 from ingredients where name='Feta');
+insert into ingredients (name,unit) select 'Origan','g' where not exists (select 1 from ingredients where name='Origan');
+insert into ingredients (name,unit) select 'Cacao','g' where not exists (select 1 from ingredients where name='Cacao');
+update products set batch_yield=6 where name='Especial Xavi';
+delete from recipe_items where product_id=(select id from products where name='Especial Xavi');
+insert into recipe_items (product_id,ingredient_id,qty) select (select id from products where name='Especial Xavi'),(select id from ingredients where name='Farine blé ancien'),1298.86;
+insert into recipe_items (product_id,ingredient_id,qty) select (select id from products where name='Especial Xavi'),(select id from ingredients where name='Farine T80 (Bourgeois)'),432.95;
+insert into recipe_items (product_id,ingredient_id,qty) select (select id from products where name='Especial Xavi'),(select id from ingredients where name='Eau'),1132.17;
+insert into recipe_items (product_id,ingredient_id,qty) select (select id from products where name='Especial Xavi'),(select id from ingredients where name='Levain de production gris'),692.72;
+insert into recipe_items (product_id,ingredient_id,qty) select (select id from products where name='Especial Xavi'),(select id from ingredients where name='Sel'),43.30;
+delete from recipe_steps where product_id=(select id from products where name='Especial Xavi');
+insert into recipe_steps (product_id,step_no,label,days_before) select id,1,'Pâte Paysan : prélever 600 g par pain et ajouter les graines du mois',1 from products where name='Especial Xavi';
+update products set batch_yield=3.5 where name='Pain au cacao';
+delete from recipe_items where product_id=(select id from products where name='Pain au cacao');
+insert into recipe_items (product_id,ingredient_id,qty) select (select id from products where name='Pain au cacao'),(select id from ingredients where name='Farine T55'),480.00;
+insert into recipe_items (product_id,ingredient_id,qty) select (select id from products where name='Pain au cacao'),(select id from ingredients where name='Levain de production blanc'),240.00;
+insert into recipe_items (product_id,ingredient_id,qty) select (select id from products where name='Pain au cacao'),(select id from ingredients where name='Eau'),430.00;
+insert into recipe_items (product_id,ingredient_id,qty) select (select id from products where name='Pain au cacao'),(select id from ingredients where name='Sel'),15.00;
+insert into recipe_items (product_id,ingredient_id,qty) select (select id from products where name='Pain au cacao'),(select id from ingredients where name='Cacao'),60.00;
+commit;

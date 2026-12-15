@@ -147,11 +147,19 @@ async function prodView() {
   ${poleIds.length ? poleIds.map(k => poleCard(k, byPole[k] || [], prep.filter(x => (x.s.pole_id || x.p.pole_id || 0) === k))).join('') : '<div class="card"><p class="muted">Aucune commande ni préparation pour ce jour.</p></div>'}`);
   prodView.data = { byPole, prep, poleIds };
 }
+/* Especial Xavi : pâte Paysan (dans la recette) + graines du mois, pour 6 pains (calendrier des pains surprises) */
+const XAVI_MIX = { lt: { 'Graines de lin': 250, 'Graines de tournesol': 250 }, ca: { "Flocons d'avoine": 150, 'Graines de courge': 150 }, ol: { 'Olives vertes': 300, 'Feta': 150, 'Origan': 13 } };
+const XAVI_MOIS = { 1: 'lt', 2: null, 3: null, 4: 'ca', 5: 'lt', 6: 'ol', 7: 'ol', 8: 'ol', 9: null, 10: null, 11: 'ca', 12: null };
+const XAVI_NOM = { 2: 'quinoa-avoine', 3: 'sésame', 9: 'quinoa-avoine', 10: 'sésame', 12: 'noix-noisettes-raisins' };
+const isXavi = p => /^especial xavi/i.test(p?.name || '');
+const xaviMonth = () => parse(pday).getMonth() + 1;
 function directIngredients(rows) {
   const ing = {};
-  for (const [pid, qn] of rows) { const p = P(pid); if (!p) continue; const qm = withMargin(p, qn), y = +p.batch_yield || 1; for (const r of p.recipe_items) ing[r.ingredient_id] = (ing[r.ingredient_id] || 0) + qm / y * r.qty; }
+  for (const [pid, qn] of rows) { const p = P(pid); if (!p) continue; const qm = withMargin(p, qn), y = +p.batch_yield || 1; for (const r of p.recipe_items) ing[r.ingredient_id] = (ing[r.ingredient_id] || 0) + qm / y * r.qty;
+    if (isXavi(p)) { const mix = XAVI_MIX[XAVI_MOIS[xaviMonth()]]; if (mix) for (const [n, g] of Object.entries(mix)) { const i = R.ingredients.find(x => x.name === n); if (i) ing[i.id] = (ing[i.id] || 0) + qm / 6 * g; } } }
   return ing;
 }
+function xaviWarn(rows) { return rows.some(([pid]) => isXavi(P(pid))) && !XAVI_MOIS[xaviMonth()] ? `<p style="color:var(--warn)">Especial Xavi : quantités des graines du mois (${XAVI_NOM[xaviMonth()]}) à encoder — non comptées.</p>` : ''; }
 const PARTS = id => (R.parts || []).filter(x => x.ingredient_id === id);
 /* Déplie les levains (sous-recettes) jusqu'aux matières premières ; renvoie aussi les levains à préparer. */
 function expandLevains(direct) {
@@ -177,7 +185,7 @@ function poleCard(k, rows, prep) {
   return `<div class="card pole"><h2>${h(pole?.name || 'Sans pôle')} <small>marge ${num(pole && pole.margin_pct != null ? pole.margin_pct : R.settings.safety_margin, 1)} %</small></h2>
   ${rows.length ? `<table class="mini"><thead><tr><th>Produit</th><th class="n">Commandé</th><th class="n">Pâte pour</th><th class="n">Fournées</th></tr></thead><tbody>
   ${rows.map(([pid, qn]) => { const p = P(pid), qm = withMargin(p, qn), y = +p?.batch_yield || 1; return `<tr><td>${h(p?.name || '?')}${(p?.recipe_steps || []).filter(s => s.days_before === 0).map(s => `<div class="muted" style="font-size:13px">• ${h(s.label)}</div>`).join('')}</td><td class="n">${num(qn)} ${unitLbl(p)}</td><td class="n"><b>${num(qm)} ${unitLbl(p)}</b></td><td class="n">${y > 1 ? num(qm / y, 2) : '—'}</td></tr>`; }).join('')}</tbody></table>` : '<p class="muted">Rien à cuire pour ce jour.</p>'}
-  ${levainBlock(rows)}
+  ${xaviWarn(rows)}${levainBlock(rows)}
   ${Object.keys(ing).length ? `<h3>Matières premières (marge incluse, levains compris)</h3><table class="mini"><tbody>${Object.entries(ing).sort((a, b) => (ING(a[0])?.name || '').localeCompare(ING(b[0])?.name || '')).map(([i, v]) => `<tr><td>${h(ING(i)?.name || '?')}</td><td class="n"><b>${fmtQty(v, ING(i)?.unit || 'g')}</b></td></tr>`).join('')}</tbody></table>` : rows.length ? '<p class="muted" style="font-size:14px">Recettes pas encore encodées : les matières premières apparaîtront ici.</p>' : ''}
   ${prep.length ? `<h3>À lancer aujourd'hui pour les jours suivants</h3><ul>${prep.map(x => `<li><b>${h(x.s.label)}</b> — ${h(x.p.name)} (${num(withMargin(x.p, x.qn))} ${unitLbl(x.p)}) pour ${h(longDate(x.fd))}</li>`).join('')}</ul>` : ''}</div>`;
 }
