@@ -365,15 +365,14 @@ async function cmdView() {
   ${missing.length ? `<p class="muted" style="margin-bottom:6px">Pas encore commandé : ${missing.map(c => h(c.name)).join(', ')}</p><div class="row">${missing.map(c => `<button class="btn sm" data-a="as" data-c="${h(c.id)}">Saisir pour ${h(c.name)}</button>`).join('')}</div>` : ''}</div>`);
 }
 function bonHtml(o) {
-  const c = C(o.client_id) || {}; let tot = 0;
-  const rows = o.order_items.map(it => { const p = P(it.product_id), pu = +(it.unit_price ?? priceOf(o.client_id, it.product_id)), t = pu * it.qty; tot += t;
-    return `<tr><td>${h(p?.name || '?')}</td><td class="n">${num(it.qty)} ${unitLbl(p)}</td><td class="n">${eur(pu)}</td><td class="n">${eur(t)}</td><td>☐</td></tr>`; }).join('');
+  const c = C(o.client_id) || {};
+  const rows = o.order_items.map(it => { const p = P(it.product_id);
+    return `<tr><td>${h(p?.name || '?')}</td><td class="n"><b>${num(it.qty)}</b> ${unitLbl(p)}</td><td style="text-align:center">☐</td></tr>`; }).join('');
   return `<div class="doc"><div class="head"><div><h1>Bon de livraison</h1>Retrait du ${h(longDate(o.pickup_date))}</div>
    <div style="text-align:right"><b>${h(R.settings.shop_name)}</b><br>${h(R.settings.contact_phone || '')}<br>${h(R.settings.contact_email || '')}</div></div>
    <div><b>Client :</b> ${h(c.name || '')}${c.vat ? ' — TVA ' + h(c.vat) : ''}${c.address ? '<br>' + h(c.address) : ''}</div>
    ${o.note ? `<p><b>Remarque :</b> ${h(o.note)}</p>` : ''}
-   <table><thead><tr><th>Article</th><th class="n">Quantité</th><th class="n">Prix HTVA</th><th class="n">Total HTVA</th><th>✓</th></tr></thead><tbody>${rows}</tbody>
-   <tfoot class="tot"><tr><td colspan="3" class="n">Total HTVA</td><td class="n">${eur(tot)}</td><td></td></tr><tr><td colspan="3" class="n">TVA 6 %</td><td class="n">${eur(tot * 0.06)}</td><td></td></tr><tr><td colspan="3" class="n">Total TVAC</td><td class="n">${eur(tot * 1.06)}</td><td></td></tr></tfoot></table>
+   <table><thead><tr><th>Article</th><th class="n">Quantité</th><th style="text-align:center;width:40px">✓</th></tr></thead><tbody>${rows}</tbody></table>
    <p style="font-size:11px">Document de préparation, ne vaut pas facture. La facture est envoyée séparément.</p>
    <div class="sign"><span>Préparé par : ____________</span><span>Reçu par : ____________</span></div></div>`;
 }
