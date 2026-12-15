@@ -62,7 +62,7 @@ const { sb, h, ymd, parse, longDate, dlText, eur, fmtQty, errText, toast, num } 
 const app = document.getElementById('app');
 const DAYS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
 let R = null;   // référentiel
-let tab = 'prod', pday = null, editP = null, asClient = null, draft = null, openPrices = null, searchQ = '', hist = null;
+let newOrd = false, tab = 'prod', pday = null, editP = null, asClient = null, draft = null, openPrices = null, searchQ = '', hist = null;
 let day = null, orders = [], future = [];
 const P = id => R.products.find(p => p.id === id), ING = id => R.ingredients.find(i => i.id === id), C = id => R.clients.find(c => c.id === id), POLE = id => R.poles.find(p => p.id === id);
 const siteUrl = () => location.href.replace(/admin\.html.*$/, '').replace(/[?#].*$/, '') + 'commande.html';
@@ -355,14 +355,31 @@ function suggestion() {
 async function cmdView() {
   await loadDay();
   const ordered = new Set(orders.map(o => o.client_id));
-  const missing = R.clients.filter(c => c.active && !isVitrine(c) && !ordered.has(c.id));
+  const missing = R.clients.filter(c => c.active && !c.one_shot && !isVitrine(c) && !ordered.has(c.id));
   orders.sort((a, b) => (C(a.client_id)?.name || '').localeCompare(C(b.client_id)?.name || ''));
-  shell(`${vitrineBanner()}<div class="card">${dayBar()}<div class="row" style="margin-top:10px"><button class="btn main" data-a="printall" ${orders.length ? '' : 'disabled'}>Imprimer tous les bons de livraison (${orders.length})</button></div></div>
+  shell(`${vitrineBanner()}<div class="card">${dayBar()}<div class="row" style="margin-top:10px"><button class="btn main" data-a="printall" ${orders.length ? '' : 'disabled'}>Imprimer tous les bons de livraison (${orders.length})</button><button class="btn" data-a="neword">+ Nouvelle commande</button></div></div>${newOrd ? newOrdPane(ordered) : ''}
   <div class="card"><h3 style="margin-top:0">Commandes</h3>
-  ${orders.map(o => { const tot = o.order_items.reduce((a, it) => a + it.qty * (it.unit_price ?? priceOf(o.client_id, it.product_id)), 0); return `<div class="cl"><header><span>${h(C(o.client_id)?.name || 'Client supprimé')}${o.updated_by === 'admin' ? ' <span class="muted">(saisie boulangerie)</span>' : ''}</span><span class="nowrap">${eur(tot)} HTVA</span></header>
+  ${orders.map(o => { const tot = o.order_items.reduce((a, it) => a + it.qty * (it.unit_price ?? priceOf(o.client_id, it.product_id)), 0); return `<div class="cl"><header><span>${h(C(o.client_id)?.name || 'Client supprimé')}${C(o.client_id)?.one_shot ? ` <span class="muted">(ponctuel${C(o.client_id).phone ? ' · ' + h(C(o.client_id).phone) : ''})</span>` : ''}${o.updated_by === 'admin' ? ' <span class="muted">(saisie boulangerie)</span>' : ''}</span><span class="nowrap">${eur(tot)} HTVA</span></header>
    <div>${o.order_items.map(it => `<span class="nowrap">${num(it.qty)} × ${h(P(it.product_id)?.name || '?')}</span>`).join(' · ')}</div>${o.note ? `<div class="muted">« ${h(o.note)} »</div>` : ''}
-   <div class="row" style="margin-top:8px"><button class="btn sm" data-a="as" data-c="${h(o.client_id)}">Modifier</button><button class="btn sm" data-a="print1" data-o="${h(o.id)}">Bon de livraison</button></div></div>`; }).join('') || '<p class="muted">Aucune commande.</p>'}
+   <div class="row" style="margin-top:8px"><button class="btn sm" data-a="as" data-c="${h(o.client_id)}">Modifier</button><button class="btn sm" data-a="print1" data-o="${h(o.id)}">Bon de livraison</button><button class="btn sm del" data-a="delorder" data-o="${h(o.id)}">Supprimer</button></div></div>`; }).join('') || '<p class="muted">Aucune commande.</p>'}
   ${missing.length ? `<p class="muted" style="margin-bottom:6px">Pas encore commandé : ${missing.map(c => h(c.name)).join(', ')}</p><div class="row">${missing.map(c => `<button class="btn sm" data-a="as" data-c="${h(c.id)}">Saisir pour ${h(c.name)}</button>`).join('')}</div>` : ''}</div>`);
+}
+function newOrdPane(ordered) {
+  const opt = c => `<option value="${h(c.id)}">${h(c.name)}${ordered.has(c.id) ? ' (déjà commandé ce jour)' : ''}</option>`;
+  const act = R.clients.filter(c => c.active && !isVitrine(c));
+  return `<div class="card"><h3 style="margin-top:0">Nouvelle commande — ${h(longDate(pday))}</h3>
+  <label class="f" for="no-cl">Client existant</label>
+  <div class="row"><select class="i" id="no-cl" style="width:auto;max-width:100%"><option value="">— choisir —</option>
+   <optgroup label="Clients réguliers">${act.filter(c => !c.one_shot).map(opt).join('')}</optgroup>
+   ${act.some(c => c.one_shot) ? `<optgroup label="Clients ponctuels">${act.filter(c => c.one_shot).map(opt).join('')}</optgroup>` : ''}</select>
+   <button class="btn" data-a="nouse">Saisir la commande</button></div>
+  <p style="margin:16px 0 6px"><b>… ou nouveau client</b> (par ex. un particulier qui téléphone)</p>
+  <label class="f" for="no-name">Nom</label><input class="i" id="no-name" placeholder="ex. Mme Dupont" autocomplete="off">
+  <label class="f" for="no-phone">Téléphone</label><input class="i" id="no-phone" type="tel" autocomplete="off">
+  <label class="f" for="no-kind">Type</label><select class="i" id="no-kind" style="width:auto"><option value="part">Particulier</option><option value="pro">Pro</option></select>
+  <label style="display:flex;gap:8px;align-items:center;margin:12px 0"><input type="checkbox" id="no-reg"> Client régulier (l'ajouter à la liste des clients)</label>
+  <p class="muted" style="font-size:13px;margin:0 0 10px">Sans cette case, le client est « ponctuel » : il n'encombre pas la liste des clients, et on peut le passer en régulier plus tard (onglet Clients &amp; prix).</p>
+  <div class="row"><button class="btn main" data-a="nocreate">Créer le client et saisir la commande</button><button class="btn ghost" data-a="neword">Annuler</button></div></div>`;
 }
 function bonHtml(o) {
   const c = C(o.client_id) || {};
@@ -483,13 +500,15 @@ function ingPane() {
 function clientsPane() {
   return `<div class="card"><h2>Clients</h2><p class="muted">Code et lien personnel : accès sans compte. Les clients peuvent aussi créer un compte (onglet Demandes). « Prix » : tarifs propres à ce client (sinon, prix de base du produit).</p>
   <table class="stack"><thead><tr><th>Nom</th><th>Type</th><th>Code</th><th>Actif</th><th></th></tr></thead><tbody>
-  ${R.clients.map(c => `<tr><td><input class="i" data-cl="${h(c.id)}" data-k="name" value="${h(c.name)}"></td>
+  ${R.clients.filter(c => !c.one_shot).map(c => `<tr><td><input class="i" data-cl="${h(c.id)}" data-k="name" value="${h(c.name)}"></td>
   <td><select class="i" data-cl="${h(c.id)}" data-k="kind"><option value="pro" ${c.kind === 'pro' ? 'selected' : ''}>Pro</option><option value="part" ${c.kind === 'part' ? 'selected' : ''}>Particulier</option><option value="vitrine" ${c.kind === 'vitrine' ? 'selected' : ''}>Vitrine magasin</option></select></td>
   <td><input class="i" data-cl="${h(c.id)}" data-k="code" value="${h(c.code)}"></td>
   <td><select class="i" data-cl="${h(c.id)}" data-k="active"><option value="1" ${c.active ? 'selected' : ''}>Oui</option><option value="0" ${c.active ? '' : 'selected'}>Non</option></select></td>
   <td><div class="row" style="gap:6px"><button class="btn sm" data-a="prices" data-c="${h(c.id)}">Prix (${c.client_prices.length})</button><button class="btn sm" data-a="copylink" data-c="${h(c.id)}">Lien</button></div></td></tr>
   ${openPrices === c.id ? `<tr><td colspan="5">${pricesPanel(c)}</td></tr>` : ''}`).join('')}</tbody></table>
-  <button class="btn main" data-a="newcl" style="margin-top:14px">+ Ajouter un client</button></div>`;
+  <button class="btn main" data-a="newcl" style="margin-top:14px">+ Ajouter un client</button></div>
+  ${R.clients.some(c => c.one_shot) ? `<div class="card"><h3 style="margin-top:0">Clients ponctuels</h3><p class="muted">Créés depuis « Nouvelle commande » pour une commande unique.</p>
+  ${R.clients.filter(c => c.one_shot).map(c => `<div class="row" style="justify-content:space-between;border-top:1px solid #ddd;padding:6px 0"><span>${h(c.name)}${c.phone ? ` <span class="muted">· ${h(c.phone)}</span>` : ''}</span><button class="btn sm" data-a="regular" data-c="${h(c.id)}">Passer en client régulier</button></div>`).join('')}</div>` : ''}`;
 }
 function pricesPanel(c) {
   const has = new Set(c.client_prices.map(x => x.product_id));
@@ -526,7 +545,7 @@ const newCode = () => { const a = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; const r = 
 
 /* ---------- événements ---------- */
 document.addEventListener('click', async e => {
-  const b = e.target.closest('[data-a]'); if (!b) return; const a = b.dataset.a;
+  const b = e.target.closest('[data-a]'); if (!b) return; let a = b.dataset.a;
   try {
     if (a === 'logout') { await sb.auth.signOut(); R = null; return loginView(); }
     if (a === 'tab') { tab = b.dataset.t; editP = null; openPrices = null; return render(); }
@@ -538,6 +557,20 @@ document.addEventListener('click', async e => {
     if (a === 'print1') { document.getElementById('print').innerHTML = bonHtml(orders.find(o => o.id === b.dataset.o)); return setTimeout(() => window.print(), 50); }
     if (a === 'printall') { document.getElementById('print').innerHTML = orders.filter(o => !isVitrine(C(o.client_id))).map(bonHtml).join(''); return setTimeout(() => window.print(), 50); }
     if (a === 'printqr') { document.getElementById('print').innerHTML = `<div class="doc" style="text-align:center"><h1 style="font-size:40px">Commandez en ligne</h1><p style="font-size:20px">${h(R.settings.shop_name)}</p><div style="width:110mm;margin:10mm auto">${qrSvg(siteUrl() + '?type=part')}</div><p style="font-size:18px">Scannez, créez votre compte, et retirez votre commande au magasin.</p></div>`; return setTimeout(() => window.print(), 50); }
+    if (a === 'neword') { newOrd = !newOrd; return render(); }
+    if (a === 'nouse' || a === 'nocreate') {
+      let cid;
+      if (a === 'nouse') { cid = document.getElementById('no-cl').value; if (!cid) return toast('Choisissez un client'); }
+      else {
+        const name = document.getElementById('no-name').value.trim(); if (!name) return toast('Indiquez le nom du client');
+        cid = (await q(sb.from('clients').insert({ name, phone: document.getElementById('no-phone').value.trim(), kind: document.getElementById('no-kind').value, code: newCode(), one_shot: !document.getElementById('no-reg').checked }).select().single())).id;
+        await loadRef();
+      }
+      newOrd = false; b.dataset.c = cid; a = 'as';
+    }
+    if (a === 'delorder') { if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Confirmer la suppression ?'; return; }
+      await q(sb.from('order_items').delete().eq('order_id', b.dataset.o)); await q(sb.from('orders').delete().eq('id', b.dataset.o)); toast('Commande supprimée'); return render(); }
+    if (a === 'regular') { await q(sb.from('clients').update({ one_shot: false }).eq('id', b.dataset.c)); await loadRef(); render(); return toast('Ajouté aux clients réguliers'); }
     if (a === 'as') { asClient = b.dataset.c; draft = null; hist = null;
       try { hist = await q(sb.from('orders').select('pickup_date, order_items(product_id, qty)').eq('client_id', asClient).lt('pickup_date', pday).order('pickup_date', { ascending: false }).limit(12)); } catch (e) { hist = null; }
       return render(); }
