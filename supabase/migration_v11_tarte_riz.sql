@@ -1,0 +1,24 @@
+-- Migration v11 : tartes au riz (cahier de Céline, 15/12/2026)
+begin;
+insert into ingredients (name,unit,prep_note) select 'Riz au lait (préparé)','ml','1 recette : 3,5 L lait + 500 crème, 360 g sucre, 4 pincées de sel, 4 gousses de vanille -> ébullition ; ajouter 440 g de riz au fouet ; cuire 40 min ; repos 24 h ; ajouter 4 œufs + 1 jaune. Dorer aux jaunes uniquement.' where not exists (select 1 from ingredients where name='Riz au lait (préparé)');
+insert into ingredients (name,unit,prep_note) select 'Pâte à tarte au riz','g','Pour 2 kg : 1) 1 kg farine + 450 g beurre, sabler (feuille) ; 2) 220 ml lait, 50 g levure, 20 g sel, 1 œuf (crochet)' where not exists (select 1 from ingredients where name='Pâte à tarte au riz');
+delete from ingredient_parts where ingredient_id=(select id from ingredients where name='Pâte à tarte au riz');
+insert into ingredient_parts select (select id from ingredients where name='Pâte à tarte au riz'),(select id from ingredients where name='Farine T65'),0.558659;
+insert into ingredient_parts select (select id from ingredients where name='Pâte à tarte au riz'),(select id from ingredients where name='Beurre'),0.251397;
+insert into ingredient_parts select (select id from ingredients where name='Pâte à tarte au riz'),(select id from ingredients where name='Lait entier'),0.122905;
+insert into ingredient_parts select (select id from ingredients where name='Pâte à tarte au riz'),(select id from ingredients where name='Levure'),0.027933;
+insert into ingredient_parts select (select id from ingredients where name='Pâte à tarte au riz'),(select id from ingredients where name='Sel'),0.011173;
+insert into ingredient_parts select (select id from ingredients where name='Pâte à tarte au riz'),(select id from ingredients where name='Œufs'),0.000559;
+update products set batch_yield=1 where name='Tarte au riz 22 cm';
+delete from recipe_items where product_id=(select id from products where name='Tarte au riz 22 cm');
+insert into recipe_items (product_id,ingredient_id,qty) select (select id from products where name='Tarte au riz 22 cm'),(select id from ingredients where name='Pâte à tarte au riz'),260;
+insert into recipe_items (product_id,ingredient_id,qty) select (select id from products where name='Tarte au riz 22 cm'),(select id from ingredients where name='Riz au lait (préparé)'),880;
+update products set batch_yield=1 where name='Tarte au riz 40 cm';
+delete from recipe_items where product_id=(select id from products where name='Tarte au riz 40 cm');
+insert into recipe_items (product_id,ingredient_id,qty) select (select id from products where name='Tarte au riz 40 cm'),(select id from ingredients where name='Pâte à tarte au riz'),800;
+insert into recipe_items (product_id,ingredient_id,qty) select (select id from products where name='Tarte au riz 40 cm'),(select id from ingredients where name='Riz au lait (préparé)'),2800;
+update products set batch_yield=1 where name='Part de tarte au riz (1/8, ± 450 g)';
+delete from recipe_items where product_id=(select id from products where name='Part de tarte au riz (1/8, ± 450 g)');
+insert into recipe_items (product_id,ingredient_id,qty) select (select id from products where name='Part de tarte au riz (1/8, ± 450 g)'),(select id from ingredients where name='Pâte à tarte au riz'),100;
+insert into recipe_items (product_id,ingredient_id,qty) select (select id from products where name='Part de tarte au riz (1/8, ± 450 g)'),(select id from ingredients where name='Riz au lait (préparé)'),350;
+commit;
