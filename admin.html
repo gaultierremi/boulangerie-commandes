@@ -223,7 +223,7 @@ function aheadTasks(k) {
 function taskBlock(tasks, print) {
   if (!tasks.length) return '';
   return `<h3>À préparer aujourd'hui pour les jours suivants</h3><table class="${print ? '' : 'mini'}"><tbody>${tasks.map(t => { const L = ING(t.id);
-    const parts = PARTS(t.id).map(x => { const c = ING(x.part_id), v = t.q * x.qty; return `${h(c?.name)} ${fmtQty(v, c?.unit || 'g')}${PARTS(x.part_id).length && LEAD(x.part_id) > t.d ? ' (déjà prêt)' : ''}`; }).join(' · ');
+    const parts = [...PARTS(t.id)].sort((a, b) => ingCmp(a.part_id, b.part_id)).map(x => { const c = ING(x.part_id), v = t.q * x.qty; return `${h(c?.name)} ${fmtQty(v, c?.unit || 'g')}${PARTS(x.part_id).length && LEAD(x.part_id) > t.d ? ' (déjà prêt)' : ''}`; }).join(' · ');
     return `<tr><td>${print ? '☐ ' : ''}<b>${h(L?.name)}</b> — pour le ${h(longDate(t.fd))} (J-${t.d})${L?.prep_note ? `<div class="muted" style="font-size:13px">${h(L.prep_note)}</div>` : ''}<div class="muted" style="font-size:13px">${parts}</div></td><td class="n"><b>${fmtQty(t.q, L?.unit || 'g')}</b></td></tr>`; }).join('')}</tbody></table>`;
 }
 
@@ -231,12 +231,14 @@ function taskBlock(tasks, print) {
 const STEP_LBL = { 1: 'Étape 1 — Autolyse', 2: 'Étape 2 — Levain, bassinage, sel', 3: 'Graines / ajouts' };
 const hasSteps = p => (p?.recipe_items || []).some(r => r.step);
 // Tableau par séquences : une colonne par produit, une ligne par séquence (pains : autolyse / levain-bassinage-sel / graines)
+// Ordre fixe des ingrédients sur toutes les feuilles : farines (A→Z), levains, eau, eau de bassinage, sel, levure, puis le reste (A→Z)
+const ING_RANK = id => { const n = ING(id)?.name || ''; return /^Farine/i.test(n) ? 0 : /^Levain/i.test(n) ? 1 : n === 'Eau' ? 2 : n === 'Eau de bassinage' ? 3 : n === 'Sel' ? 4 : /^Levure/i.test(n) ? 5 : 6; };
+const ingCmp = (a, b) => ING_RANK(a) - ING_RANK(b) || (ING(a)?.name || '').localeCompare(ING(b)?.name || '', 'fr', { sensitivity: 'base' });
 function stepTable(rows, print, opts = {}) {
   const per = opts.per || 4;
   const list = B.sortProducts(rows.filter(([pid]) => hasSteps(P(pid))).map(([pid, qn, qv]) => ({ ...P(pid), qn, qv: qv || 0 })));
   if (!list.length) return '';
   const isBread = p => p.category === 'Pains';
-  const rank = id => { const n = ING(id)?.name || ''; return /^Farine/.test(n) ? 0 : /^Levain/.test(n) ? 1 : n === 'Eau' ? 2 : n === 'Eau de bassinage' ? 3 : n === 'Sel' ? 4 : 5; };
   const stepOf = (p, r) => r.step || (isBread(p) ? 3 : 1);
   // même pâte (mêmes ingrédients, mêmes proportions, mêmes étapes) = une seule colonne ; on ne sépare qu'au moment de diviser les pâtons
   const sig = p => { const tot = p.recipe_items.reduce((a, r) => a + +r.qty, 0) || 1; return (isXavi(p) ? 'xavi|' : '') + p.recipe_items.map(r => `${r.ingredient_id}:${stepOf(p, r)}:${(r.qty / tot).toFixed(3)}`).sort().join('|'); };
@@ -248,7 +250,7 @@ function stepTable(rows, print, opts = {}) {
     for (const p of g.members) { const f = ingQty(p, p.qn, p.qv) / (+p.batch_yield || 1); for (const r of p.recipe_items) if (stepOf(p, r) === st) acc[r.ingredient_id] = (acc[r.ingredient_id] || 0) + f * r.qty; }
     let warn = '';
     if (st === 3 && g.xavi) { const mix = XAVI_MIX[XAVI_MOIS[xaviMonth()]]; if (mix) { for (const p of g.members) for (const [n, gr] of Object.entries(mix)) { const i = R.ingredients.find(x => x.name === n); if (i) acc[i.id] = (acc[i.id] || 0) + ingQty(p, p.qn, p.qv) / (+p.batch_yield || 6) * gr; } } else warn = '<tr><td colspan="2" style="color:#b45309">Graines du mois : à encoder</td></tr>'; }
-    const items = Object.entries(acc).sort((a, b) => g.bread ? rank(a[0]) - rank(b[0]) : 0);
+    const items = Object.entries(acc).sort((a, b) => g.bread ? ingCmp(a[0], b[0]) : 0);
     if (!items.length && !warn) return '<span class="muted">—</span>';
     const tot = items.filter(([id]) => ING(id)?.unit === 'g').reduce((a, [, v]) => a + v, 0);
     return `<table style="width:100%;border:0;margin:0">${items.map(([id, v]) => `<tr><td style="border:0;padding:1px 0">${h(ING(id)?.name)}</td><td style="border:0;padding:1px 0 1px 6px;text-align:right;white-space:nowrap"><b>${fmtQty(v, ING(id)?.unit || 'g')}</b></td></tr>`).join('')}${warn}${g.bread && st === 3 && items.length > 1 ? `<tr><td style="border:0;border-top:1px solid #999">Mélange total</td><td style="border:0;border-top:1px solid #999;text-align:right;white-space:nowrap"><b>${fmtQty(tot, 'g')}</b></td></tr>` : ''}</table>`; };
@@ -277,7 +279,7 @@ function productSheets(rows, print) {
   if (!list.length) return '';
   const line = (id, v) => { const c = ING(id); const ready = PARTS(id).length && LEAD(id) > 0; return `${h(c?.name)} <b>${fmtQty(v, c?.unit || 'g')}</b>${ready ? ' <span class="muted">(préparé avant)</span>' : ''}`; };
   return `<h3>Fiche par produit</h3><table class="${print ? '' : 'mini'}"><tbody>${list.map(p => { const y = +p.batch_yield || 1, f = ingQty(p, p.qn, p.qv) / y;
-    const items = (p.recipe_items || []).map(r => { const v = f * r.qty, own = PARTS(r.ingredient_id).length && !LEAD(r.ingredient_id) && users[r.ingredient_id]?.size === 1 && !shared.has(r.ingredient_id);
+    const items = [...(p.recipe_items || [])].sort((a, b) => p.category === 'Pains' ? ingCmp(a.ingredient_id, b.ingredient_id) : 0).map(r => { const v = f * r.qty, own = PARTS(r.ingredient_id).length && !LEAD(r.ingredient_id) && users[r.ingredient_id]?.size === 1 && !shared.has(r.ingredient_id);
       return own ? PARTS(r.ingredient_id).map(x => line(x.part_id, v * x.qty)).join(' · ') : line(r.ingredient_id, v); }).join(' · ');
     return `<tr><td>${print ? '☐ ' : ''}<b>${h(p.name)}</b> — ${num(withMargin(p, p.qn, p.qv))} ${unitLbl(p)}<div style="font-size:13px;margin-top:2px">${items || '<span class="muted">recette à encoder</span>'}</div></td></tr>`; }).join('')}</tbody></table>`;
 }
@@ -288,7 +290,7 @@ function levainBlock(rows) {
   const order = id => (PARTS(id).some(x => PARTS(x.part_id).some(y => PARTS(y.part_id).length)) ? 0 : PARTS(id).some(x => PARTS(x.part_id).length) ? 1 : 2);
   ids.sort((a, b) => order(b) - order(a));
   return readyHtml + `<h3>Levains et préparations du jour</h3><table class="mini"><tbody>${ids.map(id => { const L = ING(id);
-    return `<tr><td><b>${h(L?.name)}</b>${L?.prep_note ? `<div class="muted" style="font-size:13px">${h(L.prep_note)}</div>` : ''}<div class="muted" style="font-size:13px">${PARTS(id).map(x => `${h(ING(x.part_id)?.name)} ${fmtQty(lev[id] * x.qty, ING(x.part_id)?.unit || 'g')}`).join(' · ')}</div></td><td class="n"><b>${fmtQty(lev[id], L?.unit || 'g')}</b></td></tr>`; }).join('')}</tbody></table>`;
+    return `<tr><td><b>${h(L?.name)}</b>${L?.prep_note ? `<div class="muted" style="font-size:13px">${h(L.prep_note)}</div>` : ''}<div class="muted" style="font-size:13px">${[...PARTS(id)].sort((a, b) => ingCmp(a.part_id, b.part_id)).map(x => `${h(ING(x.part_id)?.name)} ${fmtQty(lev[id] * x.qty, ING(x.part_id)?.unit || 'g')}`).join(' · ')}</div></td><td class="n"><b>${fmtQty(lev[id], L?.unit || 'g')}</b></td></tr>`; }).join('')}</tbody></table>`;
 }
 function poleCard(k, rows, prep) {
   const pole = POLE(k); const ing = poleIngredients(rows);
@@ -481,7 +483,7 @@ async function saveProduct() {
   const row = { name: p.name, category: p.category, pole_id: p.pole_id, unit: p.unit, price: p.price, sort: p.sort, active: p.active, batch_yield: p.batch_yield };
   const saved = p.id ? await q(sb.from('products').update(row).eq('id', p.id).select().single()) : await q(sb.from('products').insert(row).select().single());
   await q(sb.from('recipe_items').delete().eq('product_id', saved.id));
-  if (p.recipe_items.length) await q(sb.from('recipe_items').insert(p.recipe_items.map(r => ({ product_id: saved.id, ingredient_id: r.ingredient_id, qty: r.qty }))));
+  if (p.recipe_items.length) await q(sb.from('recipe_items').insert(p.recipe_items.map(r => ({ product_id: saved.id, ingredient_id: r.ingredient_id, qty: r.qty, step: r.step ?? null }))));
   await q(sb.from('recipe_steps').delete().eq('product_id', saved.id));
   const steps = p.recipe_steps.filter(s => s.label.trim());
   if (steps.length) await q(sb.from('recipe_steps').insert(steps.map((s, i) => ({ product_id: saved.id, step_no: i + 1, label: s.label.trim(), days_before: s.days_before || 0 }))));
