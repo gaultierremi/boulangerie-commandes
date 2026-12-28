@@ -332,7 +332,8 @@ function printProd() {
     return listDoc(k, rows) + prepDoc(k, rows) + tabs.map((t, i) => `<div class="doc land">${headL(k, 'production par séquences', ` · tableau ${i + 1}/${tabs.length}`)}${t}<p style="font-size:12px;margin-top:6px">Une colonne = une pâte. Faire les séquences dans l'ordre (terminer la séquence 1 avant d'ajouter la 2, etc.), puis diviser les pâtons selon la dernière ligne et cocher ☐ chaque format.</p></div>`).join(''); };
   const { byPole, prep, poleIds } = prodView.data;
   document.getElementById('print').innerHTML = poleIds.map(k => { const rows = byPole[k] || [];
-    const text = xaviWarn(rows) + prep.filter(x => (x.s.pole_id || x.p.pole_id || 0) === k).map(x => `<p>☐ <b>${h(x.s.label)}</b> — ${h(x.p.name)} (${num(withMargin(x.p, x.qn))} ${unitLbl(x.p)}) pour ${h(longDate(x.fd))}</p>`).join('');
+    // les étapes des jours suivants (autolyse, pétrissage…) ne sont pas imprimées ici : elles sont dans le tableau du jour concerné
+    const text = xaviWarn(rows);
     const portrait = text.trim() ? `<div class="doc"><div class="head"><div><h1>${h(POLE(k)?.name || 'Sans pôle')}</h1>Retrait du ${h(longDate(pday))}</div><div>${h(R.settings.shop_name)}</div></div>${text}</div>` : '';
     return portrait + `<div class="landwrap" data-k="${k}"></div>`; }).join('');
   // chaque tableau doit tenir sur UNE page A4 paysage : on réduit le nombre de colonnes, puis la taille si besoin
