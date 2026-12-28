@@ -484,7 +484,10 @@ function productsPane() {
   ${R.poles.map(pl => { const list = B.sortProducts(R.products.filter(p => p.pole_id === pl.id)); return list.length ? `<div data-grp><h3>${h(pl.name)}</h3>${list.map(prodRow).join('')}</div>` : ''; }).join('')}
   ${R.products.some(p => !p.pole_id) ? `<div data-grp><h3>Sans pôle</h3>${B.sortProducts(R.products.filter(p => !p.pole_id)).map(prodRow).join('')}</div>` : ''}</div>`;
 }
-const prodRow = p => `<div class="prod" data-n="${h(B.norm(p.name + ' ' + p.category))}"><div><b>${h(p.name)}</b>${p.active ? '' : ' <span class="pill shut">masqué</span>'}<small>${h(p.category)} · ${eur(p.price)} HTVA / ${unitLbl(p)} · ${p.recipe_items.length ? p.recipe_items.length + ' ingrédients' : '<span style="color:var(--warn)">recette à encoder</span>'}</small></div><button class="btn sm" data-a="editp" data-p="${h(p.id)}">Modifier</button></div>`;
+const WD = ['lun','mar','mer','jeu','ven','sam','dim'];
+const HAS_SD = () => R.products.some(x => 'sale_days' in x);
+const sdLbl = p => (p.sale_days || []).length ? [...p.sale_days].sort().map(d => WD[d - 1]).join(' · ') : '';
+const prodRow = p => `<div class="prod" data-n="${h(B.norm(p.name + ' ' + p.category))}"><div><b>${h(p.name)}</b>${p.active ? '' : ' <span class="pill shut">masqué</span>'}${sdLbl(p) ? ` <span class="pill open" title="Commandable seulement ces jours-là">${sdLbl(p)}</span>` : ''}<small>${h(p.category)} · ${eur(p.price)} HTVA / ${unitLbl(p)} · ${p.recipe_items.length ? p.recipe_items.length + ' ingrédients' : '<span style="color:var(--warn)">recette à encoder</span>'}</small></div><button class="btn sm" data-a="editp" data-p="${h(p.id)}">Modifier</button></div>`;
 function productEditor() {
   const p = editP;
   return `<div class="card"><h2>${p.id ? 'Modifier : ' + h(p.name) : 'Nouveau produit'}</h2>
@@ -496,6 +499,7 @@ function productEditor() {
   <div><label class="f" for="ps">Ordre d'affichage</label><input class="i" id="ps" type="number" value="${h(p.sort)}"></div>
   <div><label class="f" for="pa">Visible par les clients</label><select class="i" id="pa"><option value="1" ${p.active ? 'selected' : ''}>Oui</option><option value="0" ${p.active ? '' : 'selected'}>Non (masqué)</option></select></div>
   ${'prep_day_before' in p ? `<div><label class="f" for="pdb">Pâte / préparation faite</label><select class="i" id="pdb"><option value="1" ${p.prep_day_before ? 'selected' : ''}>la veille de la cuisson (J-1)</option><option value="0" ${p.prep_day_before ? '' : 'selected'}>le jour de la cuisson</option></select></div>` : ''}
+  ${HAS_SD() ? `<div style="grid-column:1/-1"><label class="f">Commandable par les clients le</label><div class="row" style="gap:14px;flex-wrap:wrap">${WD.map((d, k) => `<label style="display:flex;gap:5px;align-items:center;font-size:16px"><input type="checkbox" data-wd="${k + 1}" ${!(p.sale_days || []).length || p.sale_days.includes(k + 1) ? 'checked' : ''}> ${d}</label>`).join('')}</div><p class="muted" style="font-size:13px;margin:4px 0 0">Tout coché = tous les jours. Les jours décochés, le produit n'apparaît pas dans la commande des clients.</p></div>` : ''}
   <div><label class="f" for="py">Une fournée donne</label><input class="i" id="py" type="number" step="any" min="0.001" value="${h(p.batch_yield)}"></div></div>
   <h3>Recette pour une fournée</h3><table class="mini"><thead><tr><th>Ingrédient</th><th class="n">Quantité</th><th></th></tr></thead><tbody>
   ${p.recipe_items.map((r, k) => `<tr><td><select class="i" data-ri="${k}">${R.ingredients.map(i => `<option value="${h(i.id)}" ${i.id === r.ingredient_id ? 'selected' : ''}>${h(i.name)} (${h(i.unit)})</option>`).join('')}</select></td>
@@ -511,6 +515,7 @@ function productEditor() {
 function readEditor() {
   const v = id => document.getElementById(id)?.value;
   Object.assign(editP, { name: (v('pn') ?? editP.name).trim(), category: (v('pc') || 'Autres').trim(), pole_id: v('ppo') ? +v('ppo') : null, unit: v('pu') || 'pièce', price: +v('pp') || 0, sort: +v('ps') || 0, active: v('pa') !== '0', batch_yield: +v('py') || 1 }); if (v('pdb') != null) editP.prep_day_before = v('pdb') === '1';
+  const wd = [...app.querySelectorAll('[data-wd]')]; if (wd.length) { const on = wd.filter(x => x.checked).map(x => +x.dataset.wd); editP.sale_days = on.length === 7 ? null : on; }
   app.querySelectorAll('[data-ri]').forEach(s => editP.recipe_items[+s.dataset.ri].ingredient_id = s.value);
   app.querySelectorAll('[data-rq]').forEach(s => editP.recipe_items[+s.dataset.rq].qty = +s.value || 0);
   app.querySelectorAll('[data-sl]').forEach(s => editP.recipe_steps[+s.dataset.sl].label = s.value);
@@ -519,9 +524,10 @@ function readEditor() {
 async function saveProduct() {
   readEditor(); const p = editP;
   if (!p.name) return toast('Donnez un nom au produit');
+  if (Array.isArray(p.sale_days) && !p.sale_days.length) return toast('Cochez au moins un jour (ou masquez le produit)');
   const ids = p.recipe_items.map(r => r.ingredient_id);
   if (new Set(ids).size !== ids.length) return toast('Un ingrédient apparaît deux fois dans la recette');
-  const row = { name: p.name, category: p.category, pole_id: p.pole_id, unit: p.unit, price: p.price, sort: p.sort, active: p.active, batch_yield: p.batch_yield }; if ('prep_day_before' in p) row.prep_day_before = !!p.prep_day_before;
+  const row = { name: p.name, category: p.category, pole_id: p.pole_id, unit: p.unit, price: p.price, sort: p.sort, active: p.active, batch_yield: p.batch_yield }; if ('prep_day_before' in p) row.prep_day_before = !!p.prep_day_before; if ('sale_days' in p) row.sale_days = p.sale_days && p.sale_days.length < 7 ? p.sale_days : null;
   const saved = p.id ? await q(sb.from('products').update(row).eq('id', p.id).select().single()) : await q(sb.from('products').insert(row).select().single());
   await q(sb.from('recipe_items').delete().eq('product_id', saved.id));
   if (p.recipe_items.length) await q(sb.from('recipe_items').insert(p.recipe_items.map(r => ({ product_id: saved.id, ingredient_id: r.ingredient_id, qty: r.qty, step: r.step ?? null }))));

@@ -76,12 +76,12 @@ function loginView(tab = 'login', msg = '') {
 async function loginCode(c) {
   const { data, error } = await sb.rpc('client_session', { p_code: c });
   if (error) { store.del(KEY); return loginView('code', errText(error)); }
-  mode = 'code'; code = c; store.set(KEY, c); S = data; draft = null; render();
+  await loadDays(); mode = 'code'; code = c; store.set(KEY, c); S = data; draft = null; render();
 }
 async function loadAccount() {
   const { data, error } = await sb.rpc('me_session');
   if (error) { await sb.auth.signOut(); return loginView('login', errText(error)); }
-  mode = 'account'; showStatus(data);
+  await loadDays(); mode = 'account'; showStatus(data);
 }
 function showStatus(d) {
   if (d.status === 'admin') { location.href = 'admin.html'; return; }
@@ -106,6 +106,10 @@ function requestView() {
 
 /* ---------- commande ---------- */
 const P = id => S.products.find(p => p.id === id);
+// jours de vente par produit (1 = lundi … 7 = dimanche) ; produit absent = tous les jours
+let DAYS = {};
+async function loadDays() { try { const r = await sb.rpc('product_days'); DAYS = r.error ? {} : Object.fromEntries((r.data || []).map(x => [x.id, x.sale_days])); } catch { DAYS = {}; } }
+const sellable = (p, date) => { const d = DAYS[p?.id]; if (!d || !d.length) return true; const w = new Date(date + 'T12:00:00').getDay() || 7; return d.includes(w); };
 function totals() {
   let n = 0, m = 0;
   for (const [p, q] of Object.entries(draft.items)) { if (!(q > 0)) continue; n++; m += (P(p)?.price || 0) * q; }
@@ -114,7 +118,9 @@ function totals() {
 function render() {
   const day = S.day, lock = day.locked, saved = S.order;
   if (!draft || draft.date !== day.date) draft = { date: day.date, items: { ...(saved?.items || {}) }, note: saved?.note || '', dirty: false };
-  const sorted = B.sortProducts(S.products), usual = sorted.filter(p => p.usual), others = sorted.filter(p => !p.usual);
+  for (const id of Object.keys(draft.items)) if (P(id) && !sellable(P(id), day.date)) delete draft.items[id];
+  const hidden = S.products.some(p => !sellable(p, day.date));
+  const sorted = B.sortProducts(S.products.filter(p => sellable(p, day.date))), usual = sorted.filter(p => p.usual), others = sorted.filter(p => !p.usual);
   const row = p => { const step = p.unit === 'kg' ? 0.5 : 1; return `<div class="prod" data-n="${h(B.norm(p.name + ' ' + p.category))}"><div><b>${h(p.name)}</b><small>${eur(p.price)} HTVA / ${p.unit === 'kg' ? 'kg' : 'pièce'}</small></div>
     <div class="step"><button data-a="dec" data-p="${h(p.id)}" data-s="${step}" ${lock ? 'disabled' : ''} aria-label="Moins">−</button>
     <input type="number" inputmode="decimal" min="0" step="${step}" data-q="${h(p.id)}" value="${+draft.items[p.id] || 0}" ${lock ? 'disabled' : ''} aria-label="Quantité ${h(p.name)}">
@@ -132,6 +138,7 @@ function render() {
   <p class="muted" style="margin:0">${saved ? `Commande enregistrée le ${new Date(saved.updated_at).toLocaleString('fr-BE', { weekday: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}.` : 'Aucune commande enregistrée pour ce jour.'}</p>
   ${S.last && !lock ? `<p style="margin:10px 0 0"><button class="btn sm" data-a="copylast">Reprendre ma commande du ${h(longDate(S.last.date))}</button></p>` : ''}</div>
   ${B.searchBox(searchQ)}
+  ${hidden ? `<p class="muted" style="font-size:14px;margin:0 4px 10px">Certains produits ne sont proposés que certains jours : changez de jour pour les voir.</p>` : ''}
   ${usual.length ? `<div class="card" data-grp><h2 style="font-size:20px">Vos produits habituels</h2>${group(usual)}</div>` : ''}
   ${others.length ? `<div class="card" data-grp>${usual.length ? `<details class="more"><summary>Autres produits (${others.length})</summary>${group(others)}</details>` : group(others)}</div>` : ''}
   <div class="card"><label class="f" for="note" style="margin-top:0">Remarque pour la boulangerie</label>
@@ -179,7 +186,7 @@ document.addEventListener('click', async e => {
   if (a === 'refresh') return refresh();
   if (a === 'day') return switchDay(b.dataset.d);
   if (a === 'inc' || a === 'dec') return setQty(b.dataset.p, (+draft.items[b.dataset.p] || 0) + (a === 'inc' ? 1 : -1) * (+b.dataset.s || 1));
-  if (a === 'copylast') { draft.items = { ...S.last.items }; draft.dirty = true; render(); return toast('Commande reprise — pensez à valider'); }
+  if (a === 'copylast') { draft.items = Object.fromEntries(Object.entries(S.last.items).filter(([id]) => sellable(P(id), draft.date))); draft.dirty = true; render(); return toast('Commande reprise — pensez à valider'); }
   if (a === 'save') return save();
 });
 document.addEventListener('input', e => {
