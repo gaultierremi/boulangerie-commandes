@@ -41,8 +41,8 @@
   body{background:#fff;color:#000}
   #app,.toast{display:none!important}
   #print{display:block}
-  .doc{page-break-after:always}
-  .doc:last-child{page-break-after:auto}
+  .doc{page-break-before:always;break-before:page}
+  #print>.doc:first-child,#print>.landwrap:first-child>.doc:first-child{page-break-before:auto;break-before:auto}
   @page land{size:A4 landscape;margin:8mm}
   .doc.land{page:land}
   .doc.land table.steps{page-break-inside:avoid;break-inside:avoid}
@@ -232,40 +232,48 @@ const STEP_LBL = { 1: 'Étape 1 — Autolyse', 2: 'Étape 2 — Levain, bassinag
 const hasSteps = p => (p?.recipe_items || []).some(r => r.step);
 // Tableau par séquences : une colonne par produit, une ligne par séquence (pains : autolyse / levain-bassinage-sel / graines)
 // Ordre fixe des ingrédients sur toutes les feuilles : farines (A→Z), levains, eau, eau de bassinage, sel, levure, puis le reste (A→Z)
-const ING_RANK = id => { const n = ING(id)?.name || ''; return /^Farine/i.test(n) ? 0 : /^Levain/i.test(n) ? 1 : n === 'Eau' ? 2 : n === 'Eau de bassinage' ? 3 : n === 'Sel' ? 4 : /^Levure/i.test(n) ? 5 : 6; };
+const ING_RANK = id => { const n = ING(id)?.name || ''; return /^Farine/i.test(n) ? 0 : /^P[âa]te/i.test(n) && PARTS(id).length ? 1 : /^Levain/i.test(n) ? 1 : n === 'Eau' ? 2 : n === 'Eau de bassinage' ? 3 : n === 'Sel' ? 4 : /^Levure/i.test(n) ? 5 : 6; };
 const ingCmp = (a, b) => ING_RANK(a) - ING_RANK(b) || (ING(a)?.name || '').localeCompare(ING(b)?.name || '', 'fr', { sensitivity: 'base' });
+// Pâte commune à plusieurs produits (ex. Gosette et Vôtion, navettes / bun's / Molotov) : la préparation principale du produit
+const mainPrep = p => { if (!p || p.category === 'Pains' || hasSteps(p)) return null; const ps = (p.recipe_items || []).filter(r => PARTS(r.ingredient_id).length && /^p[âa]te/i.test(ING(r.ingredient_id)?.name || ''));
+  return ps.length === 1 ? ps[0] : null; };
 function stepTable(rows, print, opts = {}) {
   const per = opts.per || 4;
-  const list = B.sortProducts(rows.filter(([pid]) => hasSteps(P(pid))).map(([pid, qn, qv]) => ({ ...P(pid), qn, qv: qv || 0 })));
+  const list = B.sortProducts(rows.filter(([pid]) => P(pid) && (opts.all || hasSteps(P(pid)))).map(([pid, qn, qv]) => ({ ...P(pid), qn, qv: qv || 0 })));
+  // en impression complète : la pâte commune devient la colonne (séquence 1 = la pâte, séquence 2 = garniture / finition), comme pour les pains
+  if (opts.all) for (const p of list) { const m = mainPrep(p); if (!m) continue; const id = m.ingredient_id, y = +p.batch_yield || 1;
+    p._prep = id; p._paton = m.qty * (ING(id)?.unit === 'kg' ? 1000 : ING(id)?.unit === 'l' ? 1000 : 1) / y;
+    p.recipe_items = [...(LEAD(id) > 0 ? [{ ingredient_id: id, qty: m.qty, step: 1 }] : PARTS(id).map(x => ({ ingredient_id: x.part_id, qty: m.qty * x.qty, step: 1 }))),
+      ...p.recipe_items.filter(r => r !== m).map(r => ({ ...r, step: 2 }))]; }
   if (!list.length) return '';
   const isBread = p => p.category === 'Pains';
-  const stepOf = (p, r) => r.step || (isBread(p) ? 3 : 1);
+  const stepOf = (p, r) => r.step || (isBread(p) && hasSteps(p) ? 3 : 1);
   // même pâte (mêmes ingrédients, mêmes proportions, mêmes étapes) = une seule colonne ; on ne sépare qu'au moment de diviser les pâtons
-  const sig = p => { const tot = p.recipe_items.reduce((a, r) => a + +r.qty, 0) || 1; return (isXavi(p) ? 'xavi|' : '') + p.recipe_items.map(r => `${r.ingredient_id}:${stepOf(p, r)}:${(r.qty / tot).toFixed(3)}`).sort().join('|'); };
+  const sig = p => { if (p._prep) return 'prep|' + p._prep; if (!(p.recipe_items || []).length) return 'vide|' + p.id; const tot = p.recipe_items.reduce((a, r) => a + +r.qty, 0) || 1; return (isXavi(p) ? 'xavi|' : '') + p.recipe_items.map(r => `${r.ingredient_id}:${stepOf(p, r)}:${(r.qty / tot).toFixed(3)}`).sort().join('|'); };
   const groups = []; const bySig = {};
   for (const p of list) { const k = sig(p); if (!bySig[k]) { bySig[k] = { members: [], bread: isBread(p), xavi: isXavi(p) }; groups.push(bySig[k]); } bySig[k].members.push(p); }
-  for (const g of groups) g.name = g.members.map(m => m.name).sort((a, b) => a.length - b.length)[0];
-  const doughPiece = p => (p.recipe_items.filter(r => ['g', 'ml'].includes(ING(r.ingredient_id)?.unit)).reduce((a, r) => a + +r.qty, 0) + (isXavi(p) ? Object.values(XAVI_MIX[XAVI_MOIS[xaviMonth()]] || {}).reduce((a, g) => a + g, 0) : 0)) / (+p.batch_yield || 1);
+  for (const g of groups) { g.name = g.members.map(m => m.name).sort((a, b) => a.length - b.length)[0]; if (g.members[0]._prep) { g.name = ING(g.members[0]._prep)?.name || g.name; g.prep = true; } }
+  const doughPiece = p => p._paton != null ? p._paton : (p.recipe_items.filter(r => ['g', 'ml'].includes(ING(r.ingredient_id)?.unit)).reduce((a, r) => a + +r.qty, 0) + (isXavi(p) ? Object.values(XAVI_MIX[XAVI_MOIS[xaviMonth()]] || {}).reduce((a, g) => a + g, 0) : 0)) / (+p.batch_yield || 1);
   const cell = (g, st) => { const acc = {};
     for (const p of g.members) { const f = ingQty(p, p.qn, p.qv) / (+p.batch_yield || 1); for (const r of p.recipe_items) if (stepOf(p, r) === st) acc[r.ingredient_id] = (acc[r.ingredient_id] || 0) + f * r.qty; }
     let warn = '';
     if (st === 3 && g.xavi) { const mix = XAVI_MIX[XAVI_MOIS[xaviMonth()]]; if (mix) { for (const p of g.members) for (const [n, gr] of Object.entries(mix)) { const i = R.ingredients.find(x => x.name === n); if (i) acc[i.id] = (acc[i.id] || 0) + ingQty(p, p.qn, p.qv) / (+p.batch_yield || 6) * gr; } } else warn = '<tr><td colspan="2" style="color:#b45309">Graines du mois : à encoder</td></tr>'; }
-    const items = Object.entries(acc).sort((a, b) => g.bread ? ingCmp(a[0], b[0]) : 0);
+    const items = Object.entries(acc).sort((a, b) => g.bread || (g.prep && st === 1) ? ingCmp(a[0], b[0]) : 0);
     if (!items.length && !warn) return '<span class="muted">—</span>';
     const tot = items.filter(([id]) => ING(id)?.unit === 'g').reduce((a, [, v]) => a + v, 0);
     return `<table style="width:100%;border:0;margin:0">${items.map(([id, v]) => `<tr><td style="border:0;padding:1px 0">${h(ING(id)?.name)}</td><td style="border:0;padding:1px 0 1px 6px;text-align:right;white-space:nowrap"><b>${fmtQty(v, ING(id)?.unit || 'g')}</b></td></tr>`).join('')}${warn}${g.bread && st === 3 && items.length > 1 ? `<tr><td style="border:0;border-top:1px solid #999">Mélange total</td><td style="border:0;border-top:1px solid #999;text-align:right;white-space:nowrap"><b>${fmtQty(tot, 'g')}</b></td></tr>` : ''}</table>`; };
   const division = g => `<table style="width:100%;border:0;margin:0">${g.members.map(p => p.unit === 'kg'
       ? `<tr><td style="border:0;padding:1px 0">☐ ${h(p.name)}</td><td style="border:0;text-align:right;white-space:nowrap"><b>${num(withMargin(p, p.qn, p.qv))} kg</b></td></tr>`
-      : `<tr><td style="border:0;padding:1px 0">☐ <b>${num(withMargin(p, p.qn, p.qv))} ×</b> ${h(p.name)}</td><td style="border:0;text-align:right;white-space:nowrap">pâton <b>${fmtQty(Math.round(doughPiece(p)), 'g')}</b></td></tr>`).join('')}</table>`;
+      : `<tr><td style="border:0;padding:1px 0">☐ <b>${num(withMargin(p, p.qn, p.qv))} ×</b> ${h(p.name)}</td><td style="border:0;text-align:right;white-space:nowrap">${p._prep ? 'pâte' : 'pâton'} <b>${fmtQty(Math.round(doughPiece(p)), 'g')}</b></td></tr>`).join('')}</table>`;
   const head = g => { const pcs = g.members.filter(p => p.unit !== 'kg').reduce((a, p) => a + withMargin(p, p.qn, p.qv), 0), kg = g.members.filter(p => p.unit === 'kg').reduce((a, p) => a + withMargin(p, p.qn, p.qv), 0);
-    return `${h(g.members.length > 1 ? 'Pâte ' + g.name : g.name)}<div style="font-weight:400;font-size:13px">${pcs ? `${num(pcs)} pièce${pcs > 1 ? 's' : ''}` : ''}${pcs && kg ? ' + ' : ''}${kg ? `${num(kg)} kg` : ''}${g.members.length > 1 ? ` · ${g.members.length} formats` : ''}</div>`; };
+    return `${h(g.prep ? g.name : g.members.length > 1 ? 'Pâte ' + g.name : g.name)}<div style="font-weight:400;font-size:13px">${pcs ? `${num(pcs)} pièce${pcs > 1 ? 's' : ''}` : ''}${pcs && kg ? ' + ' : ''}${kg ? `${num(kg)} kg` : ''}${g.members.length > 1 ? ` · ${g.members.length} formats` : ''}${!(g.members[0].recipe_items || []).length ? ' · <i>recette à encoder</i>' : ''}</div>`; };
   const out = [];
   for (const bread of [true, false]) { const gs = groups.filter(g => g.bread === bread); if (!gs.length) continue;
     for (let k = 0; k < gs.length; k += per) { const ch = gs.slice(k, k + per);
       const steps = [...new Set(ch.flatMap(g => g.members.flatMap(p => p.recipe_items.map(r => stepOf(p, r)))).concat(ch.some(g => g.xavi) ? [3] : []))].sort((a, b) => a - b);
       out.push(`<table class="${print ? 'steps' : 'mini steps'}" style="font-size:13px;table-layout:fixed;width:100%;margin-bottom:10px"><thead><tr><th style="width:16%"></th>${ch.map(g => `<th style="text-align:left">${head(g)}</th>`).join('')}</tr></thead><tbody>
       ${steps.map(st => `<tr><th style="text-align:left;vertical-align:top">${bread ? STEP_LBL[st] || 'Séquence ' + st : 'Séquence ' + st}</th>${ch.map(g => `<td style="vertical-align:top">${cell(g, st)}</td>`).join('')}</tr>`).join('')}
-      <tr><th style="text-align:left;vertical-align:top">${bread ? 'Division des pâtons' : 'À sortir'}</th>${ch.map(g => `<td style="vertical-align:top">${division(g)}</td>`).join('')}</tr>
+      <tr><th style="text-align:left;vertical-align:top">${bread || ch.some(g => g.prep) ? 'Division des pâtons' : 'À sortir'}</th>${ch.map(g => `<td style="vertical-align:top">${division(g)}</td>`).join('')}</tr>
       </tbody></table>`); } }
   if (opts.asArray) return out;
   return `<h3>Production par séquences</h3>${out.join('')}<p class="muted" style="font-size:12px">Une colonne = une pâte. Faire les séquences dans l'ordre, puis diviser les pâtons selon la dernière ligne. Marge de sécurité incluse dans la pâte.</p>`;
@@ -283,8 +291,8 @@ function productSheets(rows, print) {
       return own ? PARTS(r.ingredient_id).map(x => line(x.part_id, v * x.qty)).join(' · ') : line(r.ingredient_id, v); }).join(' · ');
     return `<tr><td>${print ? '☐ ' : ''}<b>${h(p.name)}</b> — ${num(withMargin(p, p.qn, p.qv))} ${unitLbl(p)}<div style="font-size:13px;margin-top:2px">${items || '<span class="muted">recette à encoder</span>'}</div></td></tr>`; }).join('')}</tbody></table>`;
 }
-function levainBlock(rows) {
-  const { lev, ready } = planDay(directIngredients(rows), 0);
+function levainBlock(rows, skip) {
+  const { lev, ready } = planDay(directIngredients(rows), 0); if (skip) for (const id of skip) delete lev[id];
   const readyHtml = Object.keys(ready).length ? `<h3>Déjà préparé les jours précédents — à vérifier</h3><table class="mini"><tbody>${Object.entries(ready).map(([id, v]) => `<tr><td>☐ <b>${h(ING(id)?.name)}</b> <span class="muted" style="font-size:13px">(préparé à J-${LEAD(id)})</span></td><td class="n"><b>${fmtQty(v, ING(id)?.unit || 'g')}</b></td></tr>`).join('')}</tbody></table>` : '';
   const ids = Object.keys(lev); if (!ids.length) return readyHtml;
   const order = id => (PARTS(id).some(x => PARTS(x.part_id).some(y => PARTS(y.part_id).length)) ? 0 : PARTS(id).some(x => PARTS(x.part_id).length) ? 1 : 2);
@@ -315,18 +323,18 @@ function prodText() {
   return s;
 }
 function printProd() {
-  const landDocs = (k, rows, per) => { const tabs = stepTable(rows, true, { per, asArray: true }) || []; if (!tabs.length) return '';
-    return tabs.map((t, i) => `<div class="doc land"><div class="head"><div><h1>${h(POLE(k)?.name || 'Sans pôle')} — production par séquences</h1>Retrait du ${h(longDate(pday))} · tableau ${i + 1}/${tabs.length}</div><div>${h(R.settings.shop_name)}<br>Marge ${num(marginOf({ pole_id: k }), 1)} % incluse</div></div>${t}<p style="font-size:12px;margin-top:6px">Une colonne = une pâte. Faire les séquences dans l'ordre (terminer la séquence 1 avant d'ajouter la 2, etc.), puis diviser les pâtons selon la dernière ligne et cocher ☐ chaque format.</p></div>`).join(''); };
-  const land = (k, rows) => hasStepsIn(rows) ? `<div class="landwrap" data-k="${k}"></div>` : '';
-  const hasStepsIn = rows => rows.some(([pid]) => hasSteps(P(pid)));
+  // Règle d'impression : le texte en portrait, TOUS les tableaux en paysage (un tableau entier par page A4)
+  const headL = (k, t, sub = '') => `<div class="head"><div><h1>${h(POLE(k)?.name || 'Sans pôle')} — ${t}</h1>Retrait du ${h(longDate(pday))}${sub}</div><div>${h(R.settings.shop_name)}<br>Marge ${num(marginOf({ pole_id: k }), 1)} % incluse</div></div>`;
+  const listDoc = (k, rows) => rows.length ? `<div class="doc land">${headL(k, 'liste de production')}
+    <table><thead><tr><th>Produit</th><th class="n">Commandé</th><th class="n">À produire</th><th class="n">Fournées</th><th>✓</th></tr></thead><tbody>${rows.map(([pid, qn, qv]) => { const p = P(pid), qm = withMargin(p, qn, qv), y = +p?.batch_yield || 1; return `<tr><td>${h(p?.name)}</td><td class="n">${num(qn)} ${unitLbl(p)}</td><td class="n"><b>${num(qm)} ${unitLbl(p)}</b></td><td class="n">${y > 1 ? num(ingQty(p, qn, qv) / y, 2) : ''}</td><td>☐</td></tr>`; }).join('')}</tbody></table></div>` : '';
+  const prepDoc = (k, rows) => { const skip = new Set(rows.map(([pid]) => mainPrep(P(pid))).filter(m => m && !LEAD(m.ingredient_id)).map(m => m.ingredient_id)); for (const id of [...skip]) if (rows.some(([pid]) => (P(pid)?.recipe_items || []).some(r => r.ingredient_id === id) && mainPrep(P(pid))?.ingredient_id !== id)) skip.delete(id); const x = levainBlock(rows, skip) + taskBlock(aheadTasks(k), true); return x.trim() ? `<div class="doc land">${headL(k, 'levains et préparations')}${x}</div>` : ''; };
+  const landDocs = (k, rows, per) => { const tabs = stepTable(rows, true, { per, asArray: true, all: true }) || [];
+    return listDoc(k, rows) + prepDoc(k, rows) + tabs.map((t, i) => `<div class="doc land">${headL(k, 'production par séquences', ` · tableau ${i + 1}/${tabs.length}`)}${t}<p style="font-size:12px;margin-top:6px">Une colonne = une pâte. Faire les séquences dans l'ordre (terminer la séquence 1 avant d'ajouter la 2, etc.), puis diviser les pâtons selon la dernière ligne et cocher ☐ chaque format.</p></div>`).join(''); };
   const { byPole, prep, poleIds } = prodView.data;
-  document.getElementById('print').innerHTML = poleIds.map(k => { const rows = byPole[k] || [], ing = poleIngredients(rows);
-    return `<div class="doc"><div class="head"><div><h1>${h(POLE(k)?.name || 'Sans pôle')}</h1>Retrait du ${h(longDate(pday))}</div><div>${h(R.settings.shop_name)}<br>Marge ${num(marginOf({ pole_id: k }), 1)} %</div></div>
-    <table><thead><tr><th>Produit</th><th class="n">Commandé</th><th class="n">À produire</th><th class="n">Fournées</th><th>✓</th></tr></thead><tbody>${rows.map(([pid, qn, qv]) => { const p = P(pid), qm = withMargin(p, qn, qv), y = +p?.batch_yield || 1; return `<tr><td>${h(p?.name)}</td><td class="n">${num(qn)} ${unitLbl(p)}</td><td class="n"><b>${num(qm)} ${unitLbl(p)}</b></td><td class="n">${y > 1 ? num(ingQty(p, qn, qv) / y, 2) : ''}</td><td>☐</td></tr>`; }).join('')}</tbody></table>
-    ${levainBlock(rows)}${productSheets(rows, true)}
-    
-    ${taskBlock(aheadTasks(k), true)}
-    ${prep.filter(x => (x.s.pole_id || x.p.pole_id || 0) === k).map(x => `<p>☐ <b>${h(x.s.label)}</b> — ${h(x.p.name)} (${num(withMargin(x.p, x.qn))} ${unitLbl(x.p)}) pour ${h(longDate(x.fd))}</p>`).join('')}</div>` + land(k, rows); }).join('');
+  document.getElementById('print').innerHTML = poleIds.map(k => { const rows = byPole[k] || [];
+    const text = xaviWarn(rows) + prep.filter(x => (x.s.pole_id || x.p.pole_id || 0) === k).map(x => `<p>☐ <b>${h(x.s.label)}</b> — ${h(x.p.name)} (${num(withMargin(x.p, x.qn))} ${unitLbl(x.p)}) pour ${h(longDate(x.fd))}</p>`).join('');
+    const portrait = text.trim() ? `<div class="doc"><div class="head"><div><h1>${h(POLE(k)?.name || 'Sans pôle')}</h1>Retrait du ${h(longDate(pday))}</div><div>${h(R.settings.shop_name)}</div></div>${text}</div>` : '';
+    return portrait + `<div class="landwrap" data-k="${k}"></div>`; }).join('');
   // chaque tableau doit tenir sur UNE page A4 paysage : on réduit le nombre de colonnes, puis la taille si besoin
   const pr = document.getElementById('print'); pr.style.cssText = 'display:block;position:absolute;left:-30000px;top:0';
   const ruler = document.createElement('div'); ruler.style.height = '192mm'; pr.appendChild(ruler); const limit = ruler.offsetHeight; ruler.remove();
