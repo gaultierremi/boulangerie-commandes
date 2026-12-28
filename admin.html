@@ -259,19 +259,24 @@ function stepTable(rows, print, opts = {}) {
   for (const p of list) { const k = sig(p); if (!bySig[k]) { bySig[k] = { members: [], bread: isBread(p), xavi: isXavi(p) }; groups.push(bySig[k]); } bySig[k].members.push(p); }
   for (const g of groups) { g.name = g.members.map(m => m.name).sort((a, b) => a.length - b.length)[0]; if (g.members[0]._prep) { g.name = ING(g.members[0]._prep)?.name || g.name; g.prep = true; } }
   const doughPiece = p => p._paton != null ? p._paton : (p.recipe_items.filter(r => ['g', 'ml'].includes(ING(r.ingredient_id)?.unit)).reduce((a, r) => a + +r.qty, 0) + (isXavi(p) ? Object.values(XAVI_MIX[XAVI_MOIS[xaviMonth()]] || {}).reduce((a, g) => a + g, 0) : 0)) / (+p.batch_yield || 1);
-  const cell = (g, st) => { const acc = {};
-    for (const p of g.members) { const f = ingQty(p, p.qn, p.qv) / (+p.batch_yield || 1); for (const r of p.recipe_items) if (stepOf(p, r) === st) acc[r.ingredient_id] = (acc[r.ingredient_id] || 0) + f * r.qty; }
+  // capacité du pétrin : 54 pains de 700 g = 37,8 kg de pâte par pétrissage ; au-delà, on partage la pâte en plusieurs pétrins égaux
+  const PETRIN = (+R.settings?.petrin_max_kg || 37.8) * 1000;
+  const gramsOf = (id, v) => { const u = ING(id)?.unit; return u === 'g' || u === 'ml' ? v : u === 'kg' || u === 'l' ? v * 1000 : 0; };
+  const mass = g => { let m = 0; for (const p of g.members) { const f = ingQty(p, p.qn, p.qv) / (+p.batch_yield || 1); for (const r of p.recipe_items) m += gramsOf(r.ingredient_id, f * r.qty); } return m; };
+  const petrins = g => g.bread && !g.prep ? Math.max(1, Math.ceil(mass(g) / PETRIN - 1e-9)) : 1;
+  const cell = (g, st) => { const acc = {}, np = petrins(g);
+    for (const p of g.members) { const f = ingQty(p, p.qn, p.qv) / (+p.batch_yield || 1) / np; for (const r of p.recipe_items) if (stepOf(p, r) === st) acc[r.ingredient_id] = (acc[r.ingredient_id] || 0) + f * r.qty; }
     let warn = '';
-    if (st === 3 && g.xavi) { const mix = XAVI_MIX[XAVI_MOIS[xaviMonth()]]; if (mix) { for (const p of g.members) for (const [n, gr] of Object.entries(mix)) { const i = R.ingredients.find(x => x.name === n); if (i) acc[i.id] = (acc[i.id] || 0) + ingQty(p, p.qn, p.qv) / (+p.batch_yield || 6) * gr; } } else warn = '<tr><td colspan="2" style="color:#b45309">Graines du mois : à encoder</td></tr>'; }
+    if (st === 3 && g.xavi) { const mix = XAVI_MIX[XAVI_MOIS[xaviMonth()]]; if (mix) { for (const p of g.members) for (const [n, gr] of Object.entries(mix)) { const i = R.ingredients.find(x => x.name === n); if (i) acc[i.id] = (acc[i.id] || 0) + ingQty(p, p.qn, p.qv) / (+p.batch_yield || 6) * gr / np; } } else warn = '<tr><td colspan="2" style="color:#b45309">Graines du mois : à encoder</td></tr>'; }
     const items = Object.entries(acc).sort((a, b) => g.bread || (g.prep && st === 1) ? ingCmp(a[0], b[0]) : 0);
     if (!items.length && !warn) return '<span class="muted">—</span>';
     const tot = items.filter(([id]) => ING(id)?.unit === 'g').reduce((a, [, v]) => a + v, 0);
     return `<table style="width:100%;border:0;margin:0">${items.map(([id, v]) => `<tr><td style="border:0;padding:1px 0">${h(ING(id)?.name)}</td><td style="border:0;padding:1px 0 1px 6px;text-align:right;white-space:nowrap"><b>${fmtQty(v, ING(id)?.unit || 'g')}</b></td></tr>`).join('')}${warn}${g.bread && st === 3 && items.length > 1 ? `<tr><td style="border:0;border-top:1px solid #999">Mélange total</td><td style="border:0;border-top:1px solid #999;text-align:right;white-space:nowrap"><b>${fmtQty(tot, 'g')}</b></td></tr>` : ''}</table>`; };
-  const division = g => `<table style="width:100%;border:0;margin:0">${g.members.map(p => p.unit === 'kg'
+  const division = g => `${petrins(g) > 1 ? `<div style="font-size:12px;margin-bottom:2px"><b>Total des ${petrins(g)} pétrins</b> :</div>` : ''}<table style="width:100%;border:0;margin:0">${g.members.map(p => p.unit === 'kg'
       ? `<tr><td style="border:0;padding:1px 0">☐ ${h(p.name)}</td><td style="border:0;text-align:right;white-space:nowrap"><b>${num(withMargin(p, p.qn, p.qv))} kg</b></td></tr>`
       : `<tr><td style="border:0;padding:1px 0">☐ <b>${num(withMargin(p, p.qn, p.qv))} ×</b> ${h(p.name)}</td><td style="border:0;text-align:right;white-space:nowrap">${p._prep ? 'pâte' : 'pâton'} <b>${fmtQty(Math.round(doughPiece(p)), 'g')}</b></td></tr>`).join('')}</table>`;
   const head = g => { const pcs = g.members.filter(p => p.unit !== 'kg').reduce((a, p) => a + withMargin(p, p.qn, p.qv), 0), kg = g.members.filter(p => p.unit === 'kg').reduce((a, p) => a + withMargin(p, p.qn, p.qv), 0);
-    return `${h(g.prep ? g.name : g.members.length > 1 ? 'Pâte ' + g.name : g.name)}<div style="font-weight:400;font-size:13px">${pcs ? `${num(pcs)} pièce${pcs > 1 ? 's' : ''}` : ''}${pcs && kg ? ' + ' : ''}${kg ? `${num(kg)} kg` : ''}${g.members.length > 1 ? ` · ${g.members.length} formats` : ''}${!(g.members[0].recipe_items || []).length ? ' · <i>recette à encoder</i>' : ''}</div>`; };
+    return `${h(g.prep ? g.name : g.members.length > 1 ? 'Pâte ' + g.name : g.name)}<div style="font-weight:400;font-size:13px">${pcs ? `${num(pcs)} pièce${pcs > 1 ? 's' : ''}` : ''}${pcs && kg ? ' + ' : ''}${kg ? `${num(kg)} kg` : ''}${g.members.length > 1 ? ` · ${g.members.length} formats` : ''}${!(g.members[0].recipe_items || []).length ? ' · <i>recette à encoder</i>' : ''}</div>${petrins(g) > 1 ? `<div style="font-size:13px;margin-top:3px;padding:2px 5px;border:2px solid #b45309;color:#b45309;font-weight:700">⚠ ${petrins(g)} pétrins de ${fmtQty(mass(g) / petrins(g), 'g')} (pétrin max ${num(PETRIN / 1000, 1)} kg) — quantités ci-dessous PAR pétrin</div>` : ''}`; };
   const out = [];
   for (const bread of [true, false]) { const gs = groups.filter(g => g.bread === bread); if (!gs.length) continue;
     for (let k = 0; k < gs.length; k += per) { const ch = gs.slice(k, k + per);
@@ -281,7 +286,7 @@ function stepTable(rows, print, opts = {}) {
       <tr><th style="text-align:left;vertical-align:top">${bread || ch.some(g => g.prep) ? 'Division des pâtons' : 'À sortir'}</th>${ch.map(g => `<td style="vertical-align:top">${division(g)}</td>`).join('')}</tr>
       </tbody></table>`); } }
   if (opts.asArray) return out;
-  return `<h3>Production par séquences</h3>${out.join('')}<p class="muted" style="font-size:12px">Une colonne = une pâte. Faire les séquences dans l'ordre, puis diviser les pâtons selon la dernière ligne. Marge de sécurité incluse dans la pâte.</p>`;
+  return `<h3>Production par séquences</h3>${out.join('')}<p class="muted" style="font-size:12px">Une colonne = une pâte. Faire les séquences dans l'ordre, puis diviser les pâtons selon la dernière ligne. Marge de sécurité incluse dans la pâte. Pétrin : ${num(PETRIN / 1000, 1)} kg de pâte maximum par pétrissage (54 pains de 700 g) ; au-delà, la pâte est partagée en plusieurs pétrins égaux.</p>`;
 }
 // Fiche produit par produit : ce qu'il faut pour chaque produit (préparations propres au produit dépliées d'un niveau)
 function productSheets(rows, print) {
