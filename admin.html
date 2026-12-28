@@ -44,7 +44,9 @@
   .doc{page-break-before:always;break-before:page}
   #print>.doc:first-child,#print>.landwrap:first-child>.doc:first-child{page-break-before:auto;break-before:auto}
   @page land{size:A4 landscape;margin:8mm}
-  .doc.land{page:land}
+  .doc.land,.landwrap{page:land}
+  .doc.land{width:auto;break-inside:avoid;page-break-inside:avoid}
+  .landwrap:empty{display:none}
   .doc.land table.steps{page-break-inside:avoid;break-inside:avoid}
 }
 </style>
@@ -338,7 +340,7 @@ function printProd() {
     return portrait + `<div class="landwrap" data-k="${k}"></div>`; }).join('');
   // chaque tableau doit tenir sur UNE page A4 paysage : on réduit le nombre de colonnes, puis la taille si besoin
   const pr = document.getElementById('print'); pr.style.cssText = 'display:block;position:absolute;left:-30000px;top:0';
-  const ruler = document.createElement('div'); ruler.style.height = '192mm'; pr.appendChild(ruler); const limit = ruler.offsetHeight; ruler.remove();
+  const ruler = document.createElement('div'); ruler.style.height = '178mm'; pr.appendChild(ruler); const limit = ruler.offsetHeight; ruler.remove();
   for (const w of pr.querySelectorAll('.landwrap')) { const k = isNaN(+w.dataset.k) ? w.dataset.k : +w.dataset.k, rows = byPole[k] || [];
     for (const per of [5, 4, 3, 2, 1]) { w.innerHTML = landDocs(k, rows, per); if ([...w.querySelectorAll('.doc.land')].every(d => d.offsetHeight <= limit)) break; }
     for (const d of w.querySelectorAll('.doc.land')) if (d.offsetHeight > limit) d.style.zoom = Math.max(0.6, limit / d.offsetHeight).toFixed(3); }
