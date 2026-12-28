@@ -225,11 +225,11 @@ function aheadTasks(k) {
   }
   return out;
 }
-function taskBlock(tasks, print) {
+function taskBlock(tasks, print, bread) {
   if (!tasks.length) return '';
   return `<h3>À préparer aujourd'hui pour les jours suivants</h3><table class="${print ? '' : 'mini'}"><tbody>${tasks.map(t => { const L = ING(t.id);
     const parts = [...PARTS(t.id)].sort((a, b) => ingCmp(a.part_id, b.part_id)).map(x => { const c = ING(x.part_id), v = t.q * x.qty; return `${h(c?.name)} ${fmtQty(v, c?.unit || 'g')}${PARTS(x.part_id).length && LEAD(x.part_id) > t.d ? ' (déjà prêt)' : ''}`; }).join(' · ');
-    return `<tr><td>${print ? '☐ ' : ''}<b>${h(L?.name)}</b> — pour le ${h(longDate(t.fd))} (J-${t.d})${L?.prep_note ? `<div class="muted" style="font-size:13px">${h(L.prep_note)}</div>` : ''}<div class="muted" style="font-size:13px">${parts}</div></td><td class="n"><b>${fmtQty(t.q, L?.unit || 'g')}</b></td></tr>`; }).join('')}</tbody></table>`;
+    return `<tr><td>${print ? '☐ ' : ''}<b>${h(L?.name)}</b> — ${bread ? `pour la fabrication du ${h(longDate(ymd(new Date(parse(t.fd).getTime() - 864e5))))} (cuisson le ${h(longDate(t.fd))})` : `pour le ${h(longDate(t.fd))} (J-${t.d})`}${L?.prep_note ? `<div class="muted" style="font-size:13px">${h(L.prep_note)}</div>` : ''}<div class="muted" style="font-size:13px">${parts}</div></td><td class="n"><b>${fmtQty(t.q, L?.unit || 'g')}</b></td></tr>`; }).join('')}</tbody></table>`;
 }
 
 // Tableau des pains par étapes (comme la feuille de Kevin) : une colonne par pain
@@ -296,8 +296,8 @@ function productSheets(rows, print) {
       return own ? PARTS(r.ingredient_id).map(x => line(x.part_id, v * x.qty)).join(' · ') : line(r.ingredient_id, v); }).join(' · ');
     return `<tr><td>${print ? '☐ ' : ''}<b>${h(p.name)}</b> — ${num(withMargin(p, p.qn, p.qv))} ${unitLbl(p)}<div style="font-size:13px;margin-top:2px">${items || '<span class="muted">recette à encoder</span>'}</div></td></tr>`; }).join('')}</tbody></table>`;
 }
-function levainBlock(rows, skip) {
-  const { lev, ready } = planDay(directIngredients(rows), 0); if (skip) for (const id of skip) delete lev[id];
+function levainBlock(rows, skip, d = 0) {
+  const { lev, ready } = planDay(directIngredients(rows), d); if (skip) for (const id of skip) delete lev[id];
   const readyHtml = Object.keys(ready).length ? `<h3>Déjà préparé les jours précédents — à vérifier</h3><table class="mini"><tbody>${Object.entries(ready).map(([id, v]) => `<tr><td>☐ <b>${h(ING(id)?.name)}</b> <span class="muted" style="font-size:13px">(préparé à J-${LEAD(id)})</span></td><td class="n"><b>${fmtQty(v, ING(id)?.unit || 'g')}</b></td></tr>`).join('')}</tbody></table>` : '';
   const ids = Object.keys(lev); if (!ids.length) return readyHtml;
   const order = id => (PARTS(id).some(x => PARTS(x.part_id).some(y => PARTS(y.part_id).length)) ? 0 : PARTS(id).some(x => PARTS(x.part_id).length) ? 1 : 2);
@@ -329,15 +329,30 @@ function prodText() {
 }
 function printProd() {
   // Règle d'impression : le texte en portrait, TOUS les tableaux en paysage (un tableau entier par page A4)
-  const headL = (k, t, sub = '') => `<div class="head"><div><h1>${h(POLE(k)?.name || 'Sans pôle')} — ${t}</h1>Retrait du ${h(longDate(pday))}${sub}</div><div>${h(R.settings.shop_name)}<br>Marge ${num(marginOf({ pole_id: k }), 1)} % incluse</div></div>`;
-  const listDoc = (k, rows) => rows.length ? `<div class="doc land">${headL(k, 'liste de production')}
-    <table><thead><tr><th>Produit</th><th class="n">Commandé</th><th class="n">À produire</th><th class="n">Fournées</th><th>✓</th></tr></thead><tbody>${rows.map(([pid, qn, qv]) => { const p = P(pid), qm = withMargin(p, qn, qv), y = +p?.batch_yield || 1; return `<tr><td>${h(p?.name)}</td><td class="n">${num(qn)} ${unitLbl(p)}</td><td class="n"><b>${num(qm)} ${unitLbl(p)}</b></td><td class="n">${y > 1 ? num(ingQty(p, qn, qv) / y, 2) : ''}</td><td>☐</td></tr>`; }).join('')}</tbody></table></div>` : '';
-  const prepDoc = (k, rows) => { const skip = new Set(rows.map(([pid]) => mainPrep(P(pid))).filter(m => m && !LEAD(m.ingredient_id)).map(m => m.ingredient_id)); for (const id of [...skip]) if (rows.some(([pid]) => (P(pid)?.recipe_items || []).some(r => r.ingredient_id === id) && mainPrep(P(pid))?.ingredient_id !== id)) skip.delete(id); const x = levainBlock(rows, skip) + taskBlock(aheadTasks(k), true); return x.trim() ? `<div class="doc land">${headL(k, 'levains et préparations')}${x}</div>` : ''; };
-  const landDocs = (k, rows, per) => { const tabs = stepTable(rows, true, { per, asArray: true, all: true }) || [];
-    return listDoc(k, rows) + prepDoc(k, rows) + tabs.map((t, i) => `<div class="doc land">${headL(k, 'production par séquences', ` · tableau ${i + 1}/${tabs.length}`)}${t}<p style="font-size:12px;margin-top:6px">Une colonne = une pâte. Faire les séquences dans l'ordre (terminer la séquence 1 avant d'ajouter la 2, etc.), puis diviser les pâtons selon la dernière ligne et cocher ☐ chaque format.</p></div>`).join(''); };
-  const { byPole, prep, poleIds } = prodView.data;
-  document.getElementById('print').innerHTML = poleIds.map(k => { const rows = byPole[k] || [];
-    // les étapes des jours suivants (autolyse, pétrissage…) ne sont pas imprimées ici : elles sont dans le tableau du jour concerné
+  // Boulangerie : les pâtes se font la VEILLE de la cuisson -> la feuille du jour D contient la liste à cuire de D,
+  // et les levains / tableaux de pâtes pour la cuisson de D+1.
+  const isBreadPole = k => /boulang/i.test(POLE(k)?.name || '');
+  const tomorrow = ymd(new Date(parse(pday).getTime() + 864e5));
+  const nextRows = k => prodRows(future.filter(o => o.pickup_date === tomorrow)).filter(([pid]) => (P(pid)?.pole_id || 0) === k);
+  const headL = (k, t, sub = '') => `<div class="head"><div><h1>${h(POLE(k)?.name || 'Sans pôle')} — ${t}</h1>${sub}</div><div>${h(R.settings.shop_name)}<br>Marge ${num(marginOf({ pole_id: k }), 1)} % incluse</div></div>`;
+  const listRow = ([pid, qn, qv]) => { const p = P(pid), qm = withMargin(p, qn, qv), y = +p?.batch_yield || 1; return `<tr><td>${h(p?.name)}</td><td class="n">${num(qn)} ${unitLbl(p)}</td><td class="n"><b>${num(qm)} ${unitLbl(p)}</b></td><td class="n">${y > 1 ? num(ingQty(p, qn, qv) / y, 2) : ''}</td><td>☐</td></tr>`; };
+  const listTable = rs => `<table><thead><tr><th>Produit</th><th class="n">Commandé</th><th class="n">À produire</th><th class="n">Fournées</th><th>✓</th></tr></thead><tbody>${rs.map(listRow).join('')}</tbody></table>`;
+  // liste longue : deux tableaux côte à côte sur la même page paysage
+  const listDoc = (k, rows) => { if (!rows.length) return ''; const bread = isBreadPole(k);
+    const body = rows.length > 14 ? `<div style="display:flex;gap:8mm;align-items:flex-start"><div style="flex:1">${listTable(rows.slice(0, Math.ceil(rows.length / 2)))}</div><div style="flex:1">${listTable(rows.slice(Math.ceil(rows.length / 2)))}</div></div>` : listTable(rows);
+    return `<div class="doc land">${headL(k, bread ? 'à cuire' : 'liste de production', `Retrait du ${h(longDate(pday))}`)}${body}</div>`; };
+  const prepDoc = (k, rows, d, sub) => { const skip = new Set(rows.map(([pid]) => mainPrep(P(pid))).filter(m => m && !LEAD(m.ingredient_id)).map(m => m.ingredient_id)); for (const id of [...skip]) if (rows.some(([pid]) => (P(pid)?.recipe_items || []).some(r => r.ingredient_id === id) && mainPrep(P(pid))?.ingredient_id !== id)) skip.delete(id);
+    const bread = isBreadPole(k), tasks = aheadTasks(k).filter(t => !bread || t.d >= 2);
+    const x = (rows.length ? levainBlock(rows, skip, d) : '') + taskBlock(tasks, true, bread); return x.trim() ? `<div class="doc land">${headL(k, 'levains et préparations', sub)}${x}</div>` : ''; };
+  const stepDocs = (k, rows, per, sub) => { const tabs = stepTable(rows, true, { per, asArray: true, all: true }) || [];
+    return tabs.map((t, i) => `<div class="doc land">${headL(k, isBreadPole(k) ? 'pâtes du jour' : 'production par séquences', `${sub} · tableau ${i + 1}/${tabs.length}`)}${t}<p style="font-size:12px;margin-top:6px">Une colonne = une pâte. Faire les séquences dans l'ordre (terminer la séquence 1 avant d'ajouter la 2, etc.), puis diviser les pâtons selon la dernière ligne et cocher ☐ chaque format.</p></div>`).join(''); };
+  const landDocs = (k, rows, per) => { const bread = isBreadPole(k);
+    if (!bread) { const sub = `Retrait du ${h(longDate(pday))}`; return listDoc(k, rows) + prepDoc(k, rows, 0, sub) + stepDocs(k, rows, per, sub); }
+    const nr = nextRows(k), sub = `Fabrication du ${h(longDate(pday))} · cuisson le ${h(longDate(tomorrow))}`;
+    return listDoc(k, rows) + prepDoc(k, nr, 1, sub) + stepDocs(k, nr, per, sub); };
+  const { byPole, poleIds } = prodView.data;
+  const ids = [...new Set([...poleIds, ...R.poles.map(p => p.id).filter(k => isBreadPole(k) && nextRows(k).length)])];
+  document.getElementById('print').innerHTML = ids.map(k => { const rows = byPole[k] || [];
     const text = xaviWarn(rows);
     const portrait = text.trim() ? `<div class="doc"><div class="head"><div><h1>${h(POLE(k)?.name || 'Sans pôle')}</h1>Retrait du ${h(longDate(pday))}</div><div>${h(R.settings.shop_name)}</div></div>${text}</div>` : '';
     return portrait + `<div class="landwrap" data-k="${k}"></div>`; }).join('');
@@ -345,8 +360,8 @@ function printProd() {
   const pr = document.getElementById('print'); pr.style.cssText = 'display:block;position:absolute;left:-30000px;top:0';
   const ruler = document.createElement('div'); ruler.style.height = '178mm'; pr.appendChild(ruler); const limit = ruler.offsetHeight; ruler.remove();
   for (const w of pr.querySelectorAll('.landwrap')) { const k = isNaN(+w.dataset.k) ? w.dataset.k : +w.dataset.k, rows = byPole[k] || [];
-    for (const per of [5, 4, 3, 2, 1]) { w.innerHTML = landDocs(k, rows, per); if ([...w.querySelectorAll('.doc.land')].every(d => d.offsetHeight <= limit)) break; }
-    for (const d of w.querySelectorAll('.doc.land')) if (d.offsetHeight > limit) d.style.zoom = Math.max(0.6, limit / d.offsetHeight).toFixed(3); }
+    for (const per of [5, 4, 3]) { w.innerHTML = landDocs(k, rows, per); if ([...w.querySelectorAll('.doc.land')].filter(d => d.querySelector('table.steps')).every(d => d.offsetHeight <= limit)) break; }
+    for (const d of w.querySelectorAll('.doc.land')) if (d.offsetHeight > limit) d.style.zoom = Math.max(0.5, limit / d.offsetHeight).toFixed(3); }
   pr.style.cssText = '';
   setTimeout(() => window.print(), 50);
 }
