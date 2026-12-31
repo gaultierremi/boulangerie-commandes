@@ -63,9 +63,9 @@ function loginView(tab = 'login', msg = '') {
         return await loadAccount();
       }
       const info = { kind: v('kind'), co: v('co'), ct: v('ct'), ph: v('ph') };
-      const { data, error } = await sb.auth.signUp({ email: v('em'), password: document.getElementById('pw').value });
+      const { data, error } = await sb.auth.signUp({ email: v('em'), password: document.getElementById('pw').value, options: { data: info, emailRedirectTo: location.origin + location.pathname } });
       if (error) return loginView('signup', errText(error));
-      if (!data.session) return loginView('login', 'Compte créé. Confirmez votre adresse e-mail puis connectez-vous.');
+      if (!data.session) return loginView('login', 'Compte créé. Ouvrez le mail que nous venons de vous envoyer et cliquez sur le lien pour confirmer votre adresse (regardez aussi dans les indésirables).');
       const r = await sb.rpc('me_request', { p_kind: info.kind, p_company: info.co, p_contact: info.ct, p_phone: info.ph });
       if (r.error) return loginView('signup', errText(r.error));
       mode = 'account'; return showStatus(r.data);
@@ -81,6 +81,11 @@ async function loginCode(c) {
 async function loadAccount() {
   const { data, error } = await sb.rpc('me_session');
   if (error) { await sb.auth.signOut(); return loginView('login', errText(error)); }
+  // compte confirmé par e-mail : la demande remplie à l'inscription part toute seule
+  if (data.status === 'new') {
+    const { data: u } = await sb.auth.getUser(), i = u?.user?.user_metadata || {};
+    if (i.co) { const r = await sb.rpc('me_request', { p_kind: i.kind, p_company: i.co, p_contact: i.ct || '', p_phone: i.ph || '' }); if (!r.error) { mode = 'account'; return showStatus(r.data); } }
+  }
   await loadDays(); mode = 'account'; showStatus(data);
 }
 function showStatus(d) {
